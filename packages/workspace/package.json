@@ -27,7 +27,7 @@
 	"dependencies": {
 		"@belfry/query-api": "workspace:*",
 		"@belfry/telemetry": "workspace:*",
-		"effect": "4.0.0-beta.100"
+		"effect": "4.0.0-beta.103"
 	},
 	"devDependencies": {
 		"@belfry/typescript-config": "workspace:*",
