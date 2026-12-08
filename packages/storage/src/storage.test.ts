@@ -49,6 +49,13 @@ describe("Telemetry Storage", () => {
 		assert.strictEqual(result.directSpanDepth, 2);
 	});
 
+	it("fails a write immediately while another connection holds the write lock", () => {
+		const result = runHarness("busy-write");
+
+		assert.strictEqual(result.writeFailed, true);
+		assert.isBelow(result.elapsedMs as number, 1_000);
+	});
+
 	it("resets telemetry, reclaims file space, and keeps local state private", () => {
 		const result = runHarness("maintenance-reset");
 

@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -737,6 +738,21 @@ const maintenanceReset = Effect.scoped(
 	}),
 );
 
+const busyWrite = Effect.scoped(
+	Effect.gen(function* () {
+		const databasePath = isolatedDatabase();
+		const storage = yield* openTelemetryStorage({ databasePath });
+		const lockHolder = new Database(databasePath);
+		lockHolder.run("BEGIN IMMEDIATE");
+		const startedAt = performance.now();
+		const write = yield* Effect.result(storage.write({ signal: "traces", spans: [makeSpan()] }));
+		const elapsedMs = performance.now() - startedAt;
+		lockHolder.run("ROLLBACK");
+		lockHolder.close();
+		return { writeFailed: write._tag === "Failure", elapsedMs };
+	}),
+);
+
 const scenario = process.argv[2];
 const result =
 	scenario === "span-upsert"
@@ -769,11 +785,13 @@ const result =
 															? await Effect.runPromise(boundedProjectionPolicy)
 															: scenario === "failure-code"
 																? await Effect.runPromise(failureCode)
-																: (() => {
-																		throw new Error(
-																			`Unknown storage test scenario: ${scenario}`,
-																		);
-																	})();
+																: scenario === "busy-write"
+																	? await Effect.runPromise(busyWrite)
+																	: (() => {
+																			throw new Error(
+																				`Unknown storage test scenario: ${scenario}`,
+																			);
+																		})();
 console.log(`BELFRY_TEST_RESULT=${JSON.stringify(result)}`);
 
 function isolatedDatabase() {
