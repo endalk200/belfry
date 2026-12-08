@@ -62,8 +62,11 @@ jobs:
             echo "::warning title=Release PR update blocked::The release branch was pushed, but GitHub blocked this token from creating or updating pull requests. Configure RELEASE_PR_TOKEN or enable the repository setting that allows GitHub Actions to create pull requests, then open ${pr_url}."
           }
 
-          if gh pr view changeset-release/main --json number >/dev/null 2>&1; then
-            gh pr edit changeset-release/main --title "Version Packages" --body "Automated Changesets version PR." || warn_blocked
+          # Only reuse an open PR. `gh pr view <branch>` also matches merged
+          # release PRs, which would leave the new version commit without a PR.
+          open_pr="$(gh pr list --head changeset-release/main --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$open_pr" ]; then
+            gh pr edit "$open_pr" --title "Version Packages" --body "Automated Changesets version PR." || warn_blocked
           elif ! gh pr create --base main --head changeset-release/main --title "Version Packages" --body "Automated Changesets version PR."; then
             warn_blocked
           fi
