@@ -5,6 +5,7 @@
 ### Patch Changes
 
 - a234427: Add the Belfry bell logo to the web Workspace command bar and serve matching favicons and an Apple touch icon.
+- Update bundled dependencies to clear security advisories, including Effect `4.0.0-beta.103`, `toml` 5.0.1 and `ws` 8.23.1.
 
 ## 0.1.2
 
