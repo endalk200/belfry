@@ -4,7 +4,7 @@ import { formatService, type WorkspaceSignal, type WorkspaceState } from "@belfr
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { AdvancedFilters, countAdvancedFilters, formatMilliseconds } from "./advanced-filters.js";
-import { ChevronDownIcon, CloseIcon, PauseIcon, PlayIcon, RefreshIcon, SearchIcon } from "./icons.js";
+import { BelfryMark, ChevronDownIcon, CloseIcon, PauseIcon, PlayIcon, RefreshIcon, SearchIcon } from "./icons.js";
 import { serviceColor } from "./palette.js";
 
 export type WorkbenchPhase = "loading" | "ready" | "stale" | "invalid" | "reconnecting" | "unavailable";
@@ -128,9 +128,7 @@ export function WorkspaceToolbar({
 		<>
 			<header className="command-bar">
 				<a className="brand" href="/traces" aria-label="Belfry trace workspace">
-					<span className="brand-mark" aria-hidden="true">
-						B
-					</span>
+					<BelfryMark />
 					<span className="brand-name">Belfry</span>
 				</a>
 

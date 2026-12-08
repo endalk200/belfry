@@ -84,3 +84,13 @@ export const PulseIcon = ({ size = 32 }: IconProps) => (
 		<path d="M1.5 8.5h3l1.5-4 3 7 1.5-3h4" />
 	</svg>
 );
+
+/** Belfry brand mark: a bell cut into span bands. Source artwork lives in `assets/brand/`. */
+export const BelfryMark = ({ size = 24 }: IconProps) => (
+	<svg className="brand-mark" width={(size * 42) / 50} height={size} viewBox="11 7 42 50" aria-hidden="true">
+		<g fill="currentColor">
+			<path d="M32 9C25.84 9 22.37 13.04 22.03 19L41.97 19C41.63 13.04 38.16 9 32 9ZM21.89 21.5L21.43 28L42.57 28L42.11 21.5ZM21.25 30.5L21 34C20.91 35.09 20.67 36.09 20.31 37L43.69 37C43.33 36.09 43.09 35.09 43 34L42.75 30.5ZM18.84 39.5C17.34 41.36 15.23 42.66 13 43.5L13 46L51 46L51 43.5C48.77 42.66 46.66 41.36 45.16 39.5Z" />
+			<circle cx="32" cy="51.5" r="3.5" />
+		</g>
+	</svg>
+);

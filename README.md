@@ -1,3 +1,5 @@
+<img src="assets/brand/belfry-icon.svg" alt="" width="64" height="64">
+
 # Belfry
 
 Belfry is a local-only OpenTelemetry workbench for debugging software during
