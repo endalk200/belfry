@@ -548,6 +548,7 @@ const result = await Effect.runPromise(
 	for (const directory of [
 		stateDirectory,
 		degradedStateDirectory,
+		localhostStateDirectory,
 		failedWriterStateDirectory,
 		slowQueryStateDirectory,
 	]) {
