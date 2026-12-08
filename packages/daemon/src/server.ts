@@ -173,6 +173,9 @@ export const startDaemonServer = (
 					hostname: config.daemon.host,
 					port: config.daemon.port,
 					maxRequestBodySize: Math.max(queryBodyLimitBytes, config.ingestion.maxCompressedBytes),
+					// Effect disables Bun's 10 second idle timeout by default; keep it so a
+					// stalled OTLP upload cannot hold its reserved queue capacity indefinitely.
+					idleTimeout: 10,
 					gracefulShutdownTimeout: config.daemon.shutdownTimeoutMs,
 				}),
 			),
@@ -191,7 +194,9 @@ export const startDaemonServer = (
 		if (!NetAddress.isInetAddress(server.address)) {
 			return yield* Effect.die("Belfry expected an IP server address");
 		}
-		const host = NetAddress.formatIp(server.address.address);
+		// The server reports the resolved IP (`localhost` binds as `::1`), but the
+		// health identity advertises the configured host, and adoption compares the two.
+		const host = config.daemon.host;
 		return {
 			endpoint: daemonEndpoint(host, server.address.port),
 			host,
