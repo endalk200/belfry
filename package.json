@@ -43,11 +43,13 @@
 	},
 	"overrides": {
 		"hono": "4.12.22",
-		"@effect/platform-node-shared": "4.0.0-beta.100",
+		"@effect/platform-node-shared": "4.0.0-beta.103",
 		"@opentelemetry/core": "2.8.0",
+		"glob": "14.0.8",
+		"toml": "5.0.1",
 		"undici": "8.5.0",
-		"vite": "8.1.5",
-		"ws": "8.21.0"
+		"vite": "8.1.6",
+		"ws": "8.23.1"
 	},
 	"packageManager": "bun@1.3.6",
 	"workspaces": [
