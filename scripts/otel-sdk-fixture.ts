@@ -1,15 +1,17 @@
-import { context, type SpanContext, SpanKind, SpanStatusCode, TraceFlags, trace } from "@opentelemetry/api";
-import { SeverityNumber } from "@opentelemetry/api-logs";
+import {
+	context,
+	SeverityNumber,
+	type SpanContext,
+	SpanKind,
+	SpanStatusCode,
+	TraceFlags,
+	trace,
+} from "@opentelemetry/api";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { LoggerProvider, type LogRecordExporter, SimpleLogRecordProcessor } from "@opentelemetry/sdk-logs";
-import {
-	BasicTracerProvider,
-	type IdGenerator,
-	SimpleSpanProcessor,
-	type SpanExporter,
-} from "@opentelemetry/sdk-trace-base";
+import { type IdGenerator, SimpleSpanProcessor, type SpanExporter, TracerProvider } from "@opentelemetry/sdk-trace";
 
 const TRACE_ID = "11111111111111111111111111111111";
 const ROOT_SPAN_ID = "2222222222222222";
@@ -52,15 +54,15 @@ const reportLogExport = (delegate: LogRecordExporter, label: string): LogRecordE
 });
 const traceExporter = (label: string) =>
 	reportTraceExport(new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }), label);
-const frontendProvider = new BasicTracerProvider({
+const frontendProvider = new TracerProvider({
 	resource: resource("frontend"),
 	idGenerator: idGenerator(ROOT_SPAN_ID),
-	spanProcessors: [new SimpleSpanProcessor(traceExporter("frontend trace"))],
+	spanProcessors: [new SimpleSpanProcessor({ exporter: traceExporter("frontend trace") })],
 });
-const inventoryProvider = new BasicTracerProvider({
+const inventoryProvider = new TracerProvider({
 	resource: resource("inventory"),
 	idGenerator: idGenerator(CHILD_SPAN_ID),
-	spanProcessors: [new SimpleSpanProcessor(traceExporter("inventory trace"))],
+	spanProcessors: [new SimpleSpanProcessor({ exporter: traceExporter("inventory trace") })],
 });
 const logProvider = new LoggerProvider({
 	resource: resource("inventory"),

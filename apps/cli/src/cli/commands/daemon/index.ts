@@ -1,9 +1,12 @@
 import { DaemonLifecycleFailure, DaemonManager, type DaemonStatus } from "@belfry/daemon/lifecycle";
 import { Console, Effect } from "effect";
-import { Command, Flag } from "effect/unstable/cli";
+import { Command, Flag } from "effect/cli";
 import { stringifyStableJson } from "../../../runtime/json.js";
 
-const jsonFlag = Flag.boolean("json").pipe(Flag.withDescription("Emit stable JSON for scripts"));
+const jsonFlag = Flag.Boolean("json").pipe(
+	Flag.withDefault(false),
+	Flag.withDescription("Emit stable JSON for scripts"),
+);
 
 const startCommand = Command.make("start", { json: jsonFlag }, ({ json }) =>
 	Effect.gen(function* () {

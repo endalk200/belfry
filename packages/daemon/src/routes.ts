@@ -15,12 +15,12 @@ import {
 	makeOtlpSuccessResponse,
 } from "@belfry/ingestion";
 import { Effect, Stream } from "effect";
-import { HttpRouter, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import {
 	HttpServerRequest as CurrentHttpServerRequest,
 	type HttpServerRequest,
 	fromWeb as httpServerRequestFromWeb,
-} from "effect/unstable/http/HttpServerRequest";
+} from "effect/http/HttpServerRequest";
 
 class QueryRequestBodyTooLarge extends Error {}
 

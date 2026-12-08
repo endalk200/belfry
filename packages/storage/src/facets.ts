@@ -2,7 +2,7 @@ import type { CursorPosition, FacetPageSchema, FacetRequestSchema } from "@belfr
 import type { ServiceIdentity } from "@belfry/telemetry";
 import { serviceIdentityKey } from "@belfry/telemetry";
 import { Effect } from "effect";
-import type { SqlClient as SqlClientType } from "effect/unstable/sql/SqlClient";
+import type { SqlClient as SqlClientType } from "effect/sql/SqlClient";
 
 import { escapeLike, placeholders, query } from "./sql.js";
 

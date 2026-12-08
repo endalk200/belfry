@@ -61,13 +61,14 @@ const licenseDirectory = join(distDirectory, "licenses");
 await mkdir(licenseDirectory, { recursive: true });
 const thirdPartyLicenses = [
 	["Effect-MIT.txt", join(repoRoot, "packages", "daemon", "node_modules", "effect", "LICENSE")],
-	["fast-check-MIT.txt", join(repoRoot, "node_modules", ".bun", "node_modules", "fast-check", "LICENSE")],
-	["ini-ISC.txt", join(repoRoot, "node_modules", ".bun", "node_modules", "ini", "LICENSE")],
+	[
+		"Effect-THIRD_PARTY_NOTICES.md",
+		join(repoRoot, "packages", "daemon", "node_modules", "effect", "THIRD_PARTY_NOTICES.md"),
+	],
 	["OpenTelemetry-Apache-2.0.txt", join(repoRoot, "node_modules", "@opentelemetry", "api", "LICENSE")],
 	["ProtobufJS-BSD-3-Clause.txt", join(repoRoot, "packages", "otlp-proto", "node_modules", "protobufjs", "LICENSE")],
 	["React-MIT.txt", join(repoRoot, "apps", "web", "node_modules", "react", "LICENSE")],
 	["toml-MIT.txt", join(repoRoot, "packages", "config", "node_modules", "toml", "LICENSE")],
-	["yaml-ISC.txt", join(repoRoot, "node_modules", ".bun", "node_modules", "yaml", "LICENSE")],
 ] as const;
 for (const [name, source] of thirdPartyLicenses) await cp(source, join(licenseDirectory, name));
 

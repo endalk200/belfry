@@ -95,23 +95,20 @@ export type DaemonStartResult = {
 	readonly registry: DaemonRegistry;
 };
 
-export class DaemonLifecycleFailure extends Schema.TaggedErrorClass<DaemonLifecycleFailure>()(
-	"DaemonLifecycleFailure",
-	{
-		code: Schema.Literals([
-			"already_running",
-			"not_running",
-			"start_timeout",
-			"stop_timeout",
-			"port_conflict",
-			"registry_invalid",
-			"identity_mismatch",
-			"spawn_failed",
-			"state_unavailable",
-		]),
-		message: Schema.String,
-	},
-) {}
+export class DaemonLifecycleFailure extends Schema.TaggedError<DaemonLifecycleFailure>()("DaemonLifecycleFailure", {
+	code: Schema.Literals([
+		"already_running",
+		"not_running",
+		"start_timeout",
+		"stop_timeout",
+		"port_conflict",
+		"registry_invalid",
+		"identity_mismatch",
+		"spawn_failed",
+		"state_unavailable",
+	]),
+	message: Schema.String,
+}) {}
 
 export type DaemonManagerService = {
 	readonly status: Effect.Effect<DaemonStatus>;

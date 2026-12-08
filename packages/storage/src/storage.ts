@@ -14,9 +14,9 @@ import type { ServiceIdentity, SpanStructuralWarning, TraceDetail, TraceSpanDeta
 import { LogDetailSchema, SpanDetailSchema, serviceIdentityKey } from "@belfry/telemetry";
 import { SqliteClient } from "@effect/sql-sqlite-bun";
 import { Context, Effect, Layer } from "effect";
-import { Reactivity } from "effect/unstable/reactivity";
-import type { SqlClient as SqlClientType } from "effect/unstable/sql/SqlClient";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import { Reactivity } from "effect/reactivity";
+import type { SqlClient as SqlClientType } from "effect/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { StorageFailure, StorageNotFound } from "./errors.js";
 import { buildFacetQuery } from "./facets.js";

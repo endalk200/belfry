@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 import { Effect } from "effect";
-import type { SqlClient as SqlClientType } from "effect/unstable/sql/SqlClient";
+import type { SqlClient as SqlClientType } from "effect/sql/SqlClient";
 
 import { execute, placeholders, query } from "./sql.js";
 import type { RetentionOptions, RetentionResult } from "./types.js";

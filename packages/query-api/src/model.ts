@@ -23,7 +23,7 @@ export const BoundedLimitSchema = Schema.Number.check(
 	Schema.isBetween({ minimum: 1, maximum: MAX_QUERY_RESULTS }),
 );
 const ShortTextSchema = Schema.String.check(Schema.isMaxLength(MAX_QUERY_TEXT_LENGTH));
-const AttributeKeySchema = Schema.String.check(Schema.isLengthBetween(1, MAX_ATTRIBUTE_KEY_LENGTH));
+const AttributeKeySchema = Schema.String.check(Schema.isBetweenLength(1, MAX_ATTRIBUTE_KEY_LENGTH));
 const validateTimeRange = ({ fromNs, toNs }: { readonly fromNs: bigint; readonly toNs: bigint }) =>
 	fromNs > toNs ? { path: ["fromNs"], issue: "fromNs must not be after toNs" } : undefined;
 

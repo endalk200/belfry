@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-export class IngestionPayloadTooLarge extends Schema.TaggedErrorClass<IngestionPayloadTooLarge>()(
+export class IngestionPayloadTooLarge extends Schema.TaggedError<IngestionPayloadTooLarge>()(
 	"IngestionPayloadTooLarge",
 	{
 		stage: Schema.Literals(["compressed", "decompressed"]),
@@ -10,7 +10,7 @@ export class IngestionPayloadTooLarge extends Schema.TaggedErrorClass<IngestionP
 	},
 ) {}
 
-export class IngestionUnsupportedMediaType extends Schema.TaggedErrorClass<IngestionUnsupportedMediaType>()(
+export class IngestionUnsupportedMediaType extends Schema.TaggedError<IngestionUnsupportedMediaType>()(
 	"IngestionUnsupportedMediaType",
 	{
 		contentType: Schema.String,
@@ -18,7 +18,7 @@ export class IngestionUnsupportedMediaType extends Schema.TaggedErrorClass<Inges
 	},
 ) {}
 
-export class IngestionUnsupportedEncoding extends Schema.TaggedErrorClass<IngestionUnsupportedEncoding>()(
+export class IngestionUnsupportedEncoding extends Schema.TaggedError<IngestionUnsupportedEncoding>()(
 	"IngestionUnsupportedEncoding",
 	{
 		contentEncoding: Schema.String,
@@ -26,21 +26,18 @@ export class IngestionUnsupportedEncoding extends Schema.TaggedErrorClass<Ingest
 	},
 ) {}
 
-export class IngestionInvalidPayload extends Schema.TaggedErrorClass<IngestionInvalidPayload>()(
-	"IngestionInvalidPayload",
-	{
-		code: Schema.Literals(["malformed_payload", "invalid_trace_id", "invalid_span_id"]),
-		message: Schema.String,
-	},
-) {}
+export class IngestionInvalidPayload extends Schema.TaggedError<IngestionInvalidPayload>()("IngestionInvalidPayload", {
+	code: Schema.Literals(["malformed_payload", "invalid_trace_id", "invalid_span_id"]),
+	message: Schema.String,
+}) {}
 
-export class IngestionOverloaded extends Schema.TaggedErrorClass<IngestionOverloaded>()("IngestionOverloaded", {
+export class IngestionOverloaded extends Schema.TaggedError<IngestionOverloaded>()("IngestionOverloaded", {
 	queueDepth: Schema.Number,
 	queueBytes: Schema.Number,
 	message: Schema.String,
 }) {}
 
-export class IngestionUnavailable extends Schema.TaggedErrorClass<IngestionUnavailable>()("IngestionUnavailable", {
+export class IngestionUnavailable extends Schema.TaggedError<IngestionUnavailable>()("IngestionUnavailable", {
 	code: Schema.Literals(["writer_unavailable", "storage_unavailable", "shutdown", "worker_protocol_error"]),
 	message: Schema.String,
 }) {}

@@ -1,4 +1,4 @@
-import { Command } from "effect/unstable/cli";
+import { Command } from "effect/cli";
 
 import { initCommand } from "./init.cmd.js";
 import { pathCommand } from "./path.cmd.js";

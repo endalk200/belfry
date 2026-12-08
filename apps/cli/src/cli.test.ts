@@ -13,9 +13,9 @@ import {
 import { DaemonLifecycleFailure, DaemonManager, type DaemonManagerService } from "@belfry/daemon/lifecycle";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Logger, Path, Stdio, Terminal } from "effect";
+import { CliOutput } from "effect/cli";
+import { ChildProcessSpawner } from "effect/process";
 import { TestConsole } from "effect/testing";
-import { CliOutput } from "effect/unstable/cli";
-import { ChildProcessSpawner } from "effect/unstable/process";
 import { configValidationHasFailures, formatConfigValidationReport } from "./cli/commands/config/validate.cmd.js";
 import { shouldOpenWebWorkspace, startWebWorkspace } from "./cli/commands/web.cmd.js";
 import { runCliWithArgs } from "./cli/run.js";
@@ -35,6 +35,7 @@ const TerminalLayer = Layer.succeed(
 	Terminal.make({
 		columns: Effect.succeed(80),
 		rows: Effect.succeed(24),
+		size: Effect.die("size is not implemented in CLI tests"),
 		display: () => Effect.void,
 		readInput: Effect.die("readInput is not implemented in CLI tests"),
 		readLine: Effect.succeed(""),
