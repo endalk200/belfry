@@ -1,5 +1,11 @@
 # @belfry/cli
 
+## 0.1.4
+
+### Patch Changes
+
+- 83c9136: Run on the stable Effect `4.2.1` release and OpenTelemetry JS SDK 3. Commands behave as before; Belfry's own successful CLI and Daemon spans now report status `Unset` instead of `Ok`.
+
 ## 0.1.3
 
 ### Patch Changes
