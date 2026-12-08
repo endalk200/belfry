@@ -12,7 +12,7 @@ Pull requests into `main` are expected to pass two required checks:
 - `Analyze`
 
 `Quality Gate` comes from `.github/workflows/ci.yml`. It installs dependencies
-with Bun `1.3.6`, then runs formatting checks, linting, type checks, tests, and
+with Bun `1.3.14`, then runs formatting checks, linting, type checks, tests, and
 the build.
 
 `Analyze` comes from `.github/workflows/codeql.yml`. It runs CodeQL for
@@ -95,7 +95,7 @@ environment. The documented environment policy is:
 
 After approval, the workflow:
 
-1. installs Node `22.14.0`, npm `11.15.0`, and Bun `1.3.6`
+1. installs Node `22.14.0`, npm `11.15.0`, and Bun `1.3.14`
 2. installs dependencies with `bun install --frozen-lockfile`
 3. runs release audit, format check, type check, lint, tests, and build
 4. verifies the npm package contents
