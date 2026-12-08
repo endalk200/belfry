@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmod, cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,6 +71,26 @@ const thirdPartyLicenses = [
 	["toml-MIT.txt", join(repoRoot, "packages", "config", "node_modules", "toml", "LICENSE")],
 ] as const;
 for (const [name, source] of thirdPartyLicenses) await cp(source, join(licenseDirectory, name));
+
+// Effect vendors these parsers and keeps their notices only in source comments,
+// which the bundler strips, so copy each notice out of the vendored module.
+const effectSourceDirectory = join(repoRoot, "packages", "daemon", "node_modules", "effect", "src");
+const vendoredNotices = [
+	["ini-ISC.txt", join(effectSourceDirectory, "encoding", "Ini.ts")],
+	["yaml-ISC.txt", join(effectSourceDirectory, "encoding", "Yaml.ts")],
+] as const;
+for (const [name, source] of vendoredNotices) {
+	const notice = (await readFile(source, "utf8"))
+		.match(/\/\*\n((?: \*.*\n)+?) \*\//gu)
+		?.find((comment) => comment.includes("Copyright") && comment.includes("Permission to use"));
+	if (notice === undefined) throw new Error(`Could not find the vendored license notice in ${source}.`);
+	const text = notice
+		.split("\n")
+		.slice(1, -1)
+		.map((line) => line.replace(/^ \*(?: |$)/u, ""))
+		.join("\n");
+	await writeFile(join(licenseDirectory, name), `${text.trim()}\n`);
+}
 
 run("bun", [
 	"run",
