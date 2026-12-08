@@ -36,7 +36,7 @@
 		"@belfry/storage": "workspace:*",
 		"@belfry/telemetry": "workspace:*",
 		"@effect/platform-bun": "4.0.0-beta.100",
-		"effect": "4.0.0-beta.100"
+		"effect": "4.0.0-beta.103"
 	},
 	"devDependencies": {
 		"@belfry/typescript-config": "workspace:*",
