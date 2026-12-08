@@ -1,6 +1,6 @@
 import { type ConfigValidationReport, validateBelfryConfig } from "@belfry/config";
 import { Console, Effect } from "effect";
-import { Command } from "effect/unstable/cli";
+import { Command } from "effect/cli";
 import { ConfigValidationFailed } from "../../../runtime/failures.js";
 
 export const formatConfigValidationReport = (report: ConfigValidationReport): ReadonlyArray<string> => [

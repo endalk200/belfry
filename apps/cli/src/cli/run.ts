@@ -1,5 +1,5 @@
 import { Effect, Stdio } from "effect";
-import { Command } from "effect/unstable/cli";
+import { Command } from "effect/cli";
 
 import { VERSION } from "../version.js";
 import { rootCommand } from "./root.js";

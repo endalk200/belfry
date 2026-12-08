@@ -1,4 +1,4 @@
-import { Command } from "effect/unstable/cli";
+import { Command } from "effect/cli";
 import { configCommand } from "./commands/config/index.js";
 import { daemonCommand } from "./commands/daemon/index.js";
 import { databaseCommand } from "./commands/database/index.js";

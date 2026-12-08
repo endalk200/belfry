@@ -1,6 +1,6 @@
 import { initBelfryConfig } from "@belfry/config";
 import { Console, Effect } from "effect";
-import { Command } from "effect/unstable/cli";
+import { Command } from "effect/cli";
 
 export const initCommand = Command.make("init").pipe(
 	Command.withDescription("Create a starter Belfry Configuration file"),

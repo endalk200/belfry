@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-export class StorageFailure extends Schema.TaggedErrorClass<StorageFailure>()("StorageFailure", {
+export class StorageFailure extends Schema.TaggedError<StorageFailure>()("StorageFailure", {
 	code: Schema.Literals([
 		"open_failed",
 		"migration_failed",
@@ -13,7 +13,7 @@ export class StorageFailure extends Schema.TaggedErrorClass<StorageFailure>()("S
 	message: Schema.String,
 }) {}
 
-export class StorageNotFound extends Schema.TaggedErrorClass<StorageNotFound>()("StorageNotFound", {
+export class StorageNotFound extends Schema.TaggedError<StorageNotFound>()("StorageNotFound", {
 	entity: Schema.Literals(["trace", "span", "log"]),
 	id: Schema.String,
 	message: Schema.String,

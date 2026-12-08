@@ -2,10 +2,10 @@ import { BelfryConfig, type BelfryConfiguration } from "@belfry/config";
 import { DaemonLifecycleFailure, DaemonManager } from "@belfry/daemon/lifecycle";
 import type { TelemetryReaderService, TelemetryStorageService } from "@belfry/storage";
 import { Console, Effect, Schema } from "effect";
-import { Command, Flag } from "effect/unstable/cli";
+import { Command, Flag } from "effect/cli";
 import { stringifyStableJson } from "../../../runtime/json.js";
 
-export class DatabaseOperationFailure extends Schema.TaggedErrorClass<DatabaseOperationFailure>()(
+export class DatabaseOperationFailure extends Schema.TaggedError<DatabaseOperationFailure>()(
 	"DatabaseOperationFailure",
 	{
 		code: Schema.Literals(["daemon_running", "daemon_state_unsafe", "confirmation_required", "operation_failed"]),
@@ -13,7 +13,10 @@ export class DatabaseOperationFailure extends Schema.TaggedErrorClass<DatabaseOp
 	},
 ) {}
 
-const jsonFlag = Flag.boolean("json").pipe(Flag.withDescription("Emit stable JSON for scripts"));
+const jsonFlag = Flag.Boolean("json").pipe(
+	Flag.withDefault(false),
+	Flag.withDescription("Emit stable JSON for scripts"),
+);
 
 const pathCommand = Command.make("path", { json: jsonFlag }, ({ json }) =>
 	Effect.gen(function* () {
@@ -77,7 +80,8 @@ const checkpointCommand = Command.make("checkpoint", { json: jsonFlag }, ({ json
 const resetCommand = Command.make(
 	"reset",
 	{
-		yes: Flag.boolean("yes").pipe(
+		yes: Flag.Boolean("yes").pipe(
+			Flag.withDefault(false),
 			Flag.withDescription("Confirm permanent deletion of all locally stored telemetry"),
 		),
 		json: jsonFlag,

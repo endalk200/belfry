@@ -6,14 +6,7 @@ import {
 	TraceSpanDetailSchema,
 } from "@belfry/telemetry";
 import { Schema } from "effect";
-import {
-	HttpApi,
-	HttpApiEndpoint,
-	HttpApiGroup,
-	HttpApiMiddleware,
-	HttpApiSchema,
-	OpenApi,
-} from "effect/unstable/httpapi";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenApi } from "effect/http-api";
 
 import {
 	BoundedLimitSchema,
@@ -30,17 +23,17 @@ import {
 	TraceSearchRequestSchema,
 } from "./model.js";
 
-export class InvalidQuery extends Schema.TaggedErrorClass<InvalidQuery>()("InvalidQuery", {
+export class InvalidQuery extends Schema.TaggedError<InvalidQuery>()("InvalidQuery", {
 	code: Schema.Literals(["invalid_query", "invalid_cursor", "range_too_large", "limit_exceeded"]),
 	message: Schema.String,
 }) {}
 
-export class QueryRecordNotFound extends Schema.TaggedErrorClass<QueryRecordNotFound>()("QueryRecordNotFound", {
+export class QueryRecordNotFound extends Schema.TaggedError<QueryRecordNotFound>()("QueryRecordNotFound", {
 	code: Schema.Literal("not_found"),
 	message: Schema.String,
 }) {}
 
-export class QueryUnavailable extends Schema.TaggedErrorClass<QueryUnavailable>()("QueryUnavailable", {
+export class QueryUnavailable extends Schema.TaggedError<QueryUnavailable>()("QueryUnavailable", {
 	code: Schema.Literals(["store_unavailable", "migration_unavailable", "query_timeout"]),
 	message: Schema.String,
 }) {}

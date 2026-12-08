@@ -34,7 +34,7 @@ The current ship checklist is [Belfry 0.1.0](how-tos/release-0.1.0.md).
 - A React/Vite Workspace over renderer-independent state and query modules.
 - Bounded typed Query API, generated OpenAPI, and a repository debugging skill
   for coding agents.
-- Bun runtime, Effect `4.0.0-beta.103`, Vitest, Playwright, and reproducible
+- Bun runtime, Effect `4.2.1`, Vitest, Playwright, and reproducible
   lifecycle/ingest/query/interface benchmarks.
 
 ## Explicitly deferred

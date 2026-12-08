@@ -12,7 +12,7 @@ import {
 import { type StorageFailure, StorageNotFound, type TelemetryReaderService } from "@belfry/storage";
 import { serviceIdentityKey } from "@belfry/telemetry";
 import { Effect, Layer } from "effect";
-import { HttpApiBuilder, HttpApiMiddleware } from "effect/unstable/httpapi";
+import { HttpApiBuilder, HttpApiMiddleware } from "effect/http-api";
 
 export type QueryHandlersOptions = {
 	readonly reader: TelemetryReaderService;

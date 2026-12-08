@@ -4,7 +4,8 @@ import { IngestionAdmission, type IngestionAdmissionService, IngestionUnavailabl
 import { StorageFailure, TelemetryQuery, type TelemetryReaderService } from "@belfry/storage";
 import { BunHttpServer } from "@effect/platform-bun";
 import { Cause, Context, Effect, Exit, Layer, Schema, Scope } from "effect";
-import { HttpRouter, HttpServer } from "effect/unstable/http";
+import { HttpRouter, HttpServer } from "effect/http";
+import { NetAddress } from "effect/net";
 
 import { makeQueryApiLayer } from "./query-handlers.js";
 import { IsolatedTelemetryQuery } from "./query-transport.js";
@@ -27,7 +28,7 @@ export type DaemonServerHandle = {
 	readonly nonce: string;
 };
 
-export class DaemonStartFailure extends Schema.TaggedErrorClass<DaemonStartFailure>()("DaemonStartFailure", {
+export class DaemonStartFailure extends Schema.TaggedError<DaemonStartFailure>()("DaemonStartFailure", {
 	code: Schema.Literals(["state_unavailable", "writer_unavailable", "reader_unavailable", "listen_failed"]),
 	message: Schema.String,
 }) {}
@@ -187,12 +188,13 @@ export const startDaemonServer = (
 			),
 		);
 		const server = Context.get(context, HttpServer.HttpServer);
-		if (server.address._tag !== "TcpAddress") {
-			return yield* Effect.die("Belfry expected a TCP server address");
+		if (!NetAddress.isInetAddress(server.address)) {
+			return yield* Effect.die("Belfry expected an IP server address");
 		}
+		const host = NetAddress.formatIp(server.address.address);
 		return {
-			endpoint: daemonEndpoint(server.address.hostname, server.address.port),
-			host: server.address.hostname,
+			endpoint: daemonEndpoint(host, server.address.port),
+			host,
 			port: server.address.port,
 			startedAt,
 			nonce,

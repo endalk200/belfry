@@ -258,8 +258,8 @@ const configFileKeys = {
 } as const;
 
 export const telemetryConfigDescriptor = Config.all({
-	enabled: Config.boolean("enabled").pipe(Config.withDefault(defaultBelfryConfiguration.telemetry.enabled)),
-	otlpEndpoint: Config.url("otlp_endpoint").pipe(
+	enabled: Config.Boolean("enabled").pipe(Config.withDefault(defaultBelfryConfiguration.telemetry.enabled)),
+	otlpEndpoint: Config.URL("otlp_endpoint").pipe(
 		Config.withDefault(new URL(defaultBelfryConfiguration.telemetry.otlpEndpoint)),
 		Config.map(normalizeUrl),
 	),
@@ -272,75 +272,75 @@ export const telemetryConfigDescriptor = Config.all({
 );
 
 const daemonConfigDescriptor = Config.all({
-	host: Config.string("host").pipe(Config.withDefault(defaultBelfryConfiguration.daemon.host)),
-	port: Config.int("port").pipe(Config.withDefault(defaultBelfryConfiguration.daemon.port)),
-	stateDirectory: Config.string("state_directory").pipe(
+	host: Config.String("host").pipe(Config.withDefault(defaultBelfryConfiguration.daemon.host)),
+	port: Config.Int("port").pipe(Config.withDefault(defaultBelfryConfiguration.daemon.port)),
+	stateDirectory: Config.String("state_directory").pipe(
 		Config.withDefault(defaultBelfryConfiguration.daemon.stateDirectory),
 	),
-	startupTimeoutMs: Config.int("startup_timeout_ms").pipe(
+	startupTimeoutMs: Config.Int("startup_timeout_ms").pipe(
 		Config.withDefault(defaultBelfryConfiguration.daemon.startupTimeoutMs),
 	),
-	shutdownTimeoutMs: Config.int("shutdown_timeout_ms").pipe(
+	shutdownTimeoutMs: Config.Int("shutdown_timeout_ms").pipe(
 		Config.withDefault(defaultBelfryConfiguration.daemon.shutdownTimeoutMs),
 	),
 }).pipe(Config.nested("daemon"));
 
 const storageConfigDescriptor = Config.all({
-	databasePath: Config.string("database_path").pipe(Config.withDefault("")),
+	databasePath: Config.String("database_path").pipe(Config.withDefault("")),
 	retentionDays: Config.schema(DaysSchema, "retention_days").pipe(Config.withDefault(7)),
-	retentionMaxBytes: Config.int("retention_max_bytes").pipe(Config.withDefault(Number(DEFAULT_RETENTION_MAX_BYTES))),
-	retentionBatchSize: Config.int("retention_batch_size").pipe(
+	retentionMaxBytes: Config.Int("retention_max_bytes").pipe(Config.withDefault(Number(DEFAULT_RETENTION_MAX_BYTES))),
+	retentionBatchSize: Config.Int("retention_batch_size").pipe(
 		Config.withDefault(defaultBelfryConfiguration.storage.retentionBatchSize),
 	),
-	indexedAttributeLimit: Config.int("indexed_attribute_limit").pipe(
+	indexedAttributeLimit: Config.Int("indexed_attribute_limit").pipe(
 		Config.withDefault(defaultBelfryConfiguration.storage.indexedAttributeLimit),
 	),
-	indexedValueMaxBytes: Config.int("indexed_value_max_bytes").pipe(
+	indexedValueMaxBytes: Config.Int("indexed_value_max_bytes").pipe(
 		Config.withDefault(defaultBelfryConfiguration.storage.indexedValueMaxBytes),
 	),
-	indexedKeyLimit: Config.int("indexed_key_limit").pipe(
+	indexedKeyLimit: Config.Int("indexed_key_limit").pipe(
 		Config.withDefault(defaultBelfryConfiguration.storage.indexedKeyLimit),
 	),
-	indexedValuesPerKeyLimit: Config.int("indexed_values_per_key_limit").pipe(
+	indexedValuesPerKeyLimit: Config.Int("indexed_values_per_key_limit").pipe(
 		Config.withDefault(defaultBelfryConfiguration.storage.indexedValuesPerKeyLimit),
 	),
 }).pipe(Config.nested("storage"));
 
 const ingestionConfigDescriptor = Config.all({
-	maxCompressedBytes: Config.int("max_compressed_bytes").pipe(
+	maxCompressedBytes: Config.Int("max_compressed_bytes").pipe(
 		Config.withDefault(defaultBelfryConfiguration.ingestion.maxCompressedBytes),
 	),
-	maxDecompressedBytes: Config.int("max_decompressed_bytes").pipe(
+	maxDecompressedBytes: Config.Int("max_decompressed_bytes").pipe(
 		Config.withDefault(defaultBelfryConfiguration.ingestion.maxDecompressedBytes),
 	),
-	queueRequestCapacity: Config.int("queue_request_capacity").pipe(
+	queueRequestCapacity: Config.Int("queue_request_capacity").pipe(
 		Config.withDefault(defaultBelfryConfiguration.ingestion.queueRequestCapacity),
 	),
-	queueByteCapacity: Config.int("queue_byte_capacity").pipe(
+	queueByteCapacity: Config.Int("queue_byte_capacity").pipe(
 		Config.withDefault(defaultBelfryConfiguration.ingestion.queueByteCapacity),
 	),
-	writerTimeoutMs: Config.int("writer_timeout_ms").pipe(
+	writerTimeoutMs: Config.Int("writer_timeout_ms").pipe(
 		Config.withDefault(defaultBelfryConfiguration.ingestion.writerTimeoutMs),
 	),
-	drainTimeoutMs: Config.int("drain_timeout_ms").pipe(
+	drainTimeoutMs: Config.Int("drain_timeout_ms").pipe(
 		Config.withDefault(defaultBelfryConfiguration.ingestion.drainTimeoutMs),
 	),
 }).pipe(Config.nested("ingestion"));
 
 const queryConfigDescriptor = Config.all({
 	maxLookbackDays: Config.schema(DaysSchema, "max_lookback_days").pipe(Config.withDefault(7)),
-	maxResults: Config.int("max_results").pipe(Config.withDefault(defaultBelfryConfiguration.query.maxResults)),
-	timeoutMs: Config.int("timeout_ms").pipe(Config.withDefault(defaultBelfryConfiguration.query.timeoutMs)),
+	maxResults: Config.Int("max_results").pipe(Config.withDefault(defaultBelfryConfiguration.query.maxResults)),
+	timeoutMs: Config.Int("timeout_ms").pipe(Config.withDefault(defaultBelfryConfiguration.query.timeoutMs)),
 }).pipe(Config.nested("query"));
 
 const interfaceConfigDescriptor = Config.all({
-	refreshIntervalMs: Config.int("refresh_interval_ms").pipe(
+	refreshIntervalMs: Config.Int("refresh_interval_ms").pipe(
 		Config.withDefault(defaultBelfryConfiguration.interfaces.refreshIntervalMs),
 	),
-	defaultRangeMinutes: Config.int("default_range_minutes").pipe(
+	defaultRangeMinutes: Config.Int("default_range_minutes").pipe(
 		Config.withDefault(defaultBelfryConfiguration.interfaces.defaultRangeMinutes),
 	),
-	webOpenBrowser: Config.boolean("web_open_browser").pipe(
+	webOpenBrowser: Config.Boolean("web_open_browser").pipe(
 		Config.withDefault(defaultBelfryConfiguration.interfaces.webOpenBrowser),
 	),
 }).pipe(Config.nested("interfaces"));

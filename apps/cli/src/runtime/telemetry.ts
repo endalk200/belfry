@@ -3,7 +3,7 @@ import * as WebSdk from "@effect/opentelemetry/WebSdk";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { SimpleLogRecordProcessor } from "@opentelemetry/sdk-logs";
-import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { Console, Data, Effect, Layer, Logger } from "effect";
 
 import { VERSION } from "../version.js";
@@ -49,11 +49,11 @@ const makeTelemetryLayer = (endpoint: string) =>
 					serviceVersion: VERSION,
 				},
 				spanProcessor: [
-					new SimpleSpanProcessor(
-						new OTLPTraceExporter({
+					new SimpleSpanProcessor({
+						exporter: new OTLPTraceExporter({
 							url: otlpTraceEndpoint(endpoint),
 						}),
-					),
+					}),
 				],
 				logRecordProcessor: [
 					new SimpleLogRecordProcessor({

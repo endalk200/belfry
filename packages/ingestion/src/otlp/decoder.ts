@@ -19,7 +19,7 @@ type ProtoSpanEvent = opentelemetry.proto.trace.v1.Span.Event.$Properties;
 type ProtoSpanLink = opentelemetry.proto.trace.v1.Span.Link.$Properties;
 type ProtoLogRecord = opentelemetry.proto.logs.v1.LogRecord.$Properties;
 
-export class UnsupportedOtlpContentType extends Schema.TaggedErrorClass<UnsupportedOtlpContentType>()(
+export class UnsupportedOtlpContentType extends Schema.TaggedError<UnsupportedOtlpContentType>()(
 	"UnsupportedOtlpContentType",
 	{
 		contentType: Schema.String,
@@ -27,7 +27,7 @@ export class UnsupportedOtlpContentType extends Schema.TaggedErrorClass<Unsuppor
 	},
 ) {}
 
-export class OtlpDecodeError extends Schema.TaggedErrorClass<OtlpDecodeError>()("OtlpDecodeError", {
+export class OtlpDecodeError extends Schema.TaggedError<OtlpDecodeError>()("OtlpDecodeError", {
 	signal: Schema.Literals(["traces", "logs"]),
 	code: Schema.Literals(["malformed_payload", "invalid_trace_id", "invalid_span_id"]),
 	message: Schema.String,

@@ -1,6 +1,6 @@
 import { SqliteMigrator } from "@effect/sql-sqlite-bun";
 import { Effect } from "effect";
-import { SqlClient } from "effect/unstable/sql";
+import { SqlClient } from "effect/sql";
 
 const initialSchema = [
 	`CREATE TABLE resources (

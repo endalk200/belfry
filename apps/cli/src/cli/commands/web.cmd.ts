@@ -1,12 +1,15 @@
 import { BelfryConfig } from "@belfry/config";
 import { DaemonManager } from "@belfry/daemon/lifecycle";
 import { Console, Effect, Schema } from "effect";
-import { Command, Flag } from "effect/unstable/cli";
+import { Command, Flag } from "effect/cli";
 
 export const webCommand = Command.make(
 	"web",
 	{
-		noOpen: Flag.boolean("no-open").pipe(Flag.withDescription("Start the web Workspace without opening a browser")),
+		noOpen: Flag.Boolean("no-open").pipe(
+			Flag.withDefault(false),
+			Flag.withDescription("Start the web Workspace without opening a browser"),
+		),
 	},
 	({ noOpen }) => startWebWorkspace({ noOpen }),
 ).pipe(Command.withDescription("Start or adopt the Daemon and open the browser Workspace"));
@@ -29,7 +32,7 @@ export const startWebWorkspace = ({ noOpen, launchBrowser = openBrowser }: Start
 export const shouldOpenWebWorkspace = (configuredAutoOpen: boolean, noOpen: boolean): boolean =>
 	configuredAutoOpen && !noOpen;
 
-export class WebBrowserFailure extends Schema.TaggedErrorClass<WebBrowserFailure>()("WebBrowserFailure", {
+export class WebBrowserFailure extends Schema.TaggedError<WebBrowserFailure>()("WebBrowserFailure", {
 	code: Schema.Literal("browser_open_failed"),
 	message: Schema.String,
 }) {}
