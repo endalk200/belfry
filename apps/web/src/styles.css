@@ -139,16 +139,11 @@ svg {
 	white-space: nowrap;
 }
 .brand-mark {
-	width: 26px;
-	height: 26px;
-	display: grid;
-	place-items: center;
-	color: #14110a;
-	background: linear-gradient(160deg, var(--accent-strong), #d3a338);
-	font-weight: 850;
-	font-family: Georgia, serif;
-	border-radius: 5px 5px 11px 5px;
-	box-shadow: 0 1px 0 #fff3 inset;
+	color: var(--accent);
+	transition: color var(--ease);
+}
+.brand:hover .brand-mark {
+	color: var(--accent-strong);
 }
 
 .signal-switch {

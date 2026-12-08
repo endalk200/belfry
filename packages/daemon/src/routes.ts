@@ -237,6 +237,7 @@ const contentTypeFor = (fileName: string): string => {
 	if (fileName.endsWith(".js")) return "text/javascript; charset=utf-8";
 	if (fileName.endsWith(".svg")) return "image/svg+xml";
 	if (fileName.endsWith(".png")) return "image/png";
+	if (fileName.endsWith(".ico")) return "image/x-icon";
 	if (fileName.endsWith(".woff2")) return "font/woff2";
 	return "application/octet-stream";
 };

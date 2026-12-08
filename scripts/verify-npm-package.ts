@@ -97,7 +97,7 @@ const missingFiles = requiredFiles.filter((file) => !actualFiles.includes(file))
 const webAssets = actualFiles.filter((file) => /^dist\/web\/assets\/.+\.(?:css|js)$/u.test(file));
 const requiredFileSet = new Set(requiredFiles);
 const unexpectedFiles = actualFiles.filter(
-	(file) => !requiredFileSet.has(file) && !/^dist\/web\/assets\/[A-Za-z0-9._-]+\.(?:css|js)$/u.test(file),
+	(file) => !requiredFileSet.has(file) && !/^dist\/web\/assets\/[A-Za-z0-9._-]+\.(?:css|js|svg|png|ico)$/u.test(file),
 );
 
 if (
