@@ -1,5 +1,11 @@
 # @belfry/cli
 
+## 0.1.3
+
+### Patch Changes
+
+- a234427: Add the Belfry bell logo to the web Workspace command bar and serve matching favicons and an Apple touch icon.
+
 ## 0.1.2
 
 ### Patch Changes
