@@ -79,7 +79,9 @@ export const openTelemetryStorage = (
 			catch: (cause) => storageFailure("open_failed", "Could not create the Telemetry Store directory.", cause),
 		});
 
-		const writer = yield* SqliteClient.make({ filename: options.databasePath }).pipe(
+		// Effect's SQLite client waits up to 5 seconds on a busy database by default,
+		// blocking the worker past Belfry's writer and query deadlines; fail fast instead.
+		const writer = yield* SqliteClient.make({ filename: options.databasePath, busyTimeout: 0 }).pipe(
 			Effect.provide(Reactivity.layer),
 		);
 		yield* writer`PRAGMA foreign_keys = ON`;
@@ -94,6 +96,7 @@ export const openTelemetryStorage = (
 			readwrite: false,
 			create: false,
 			disableWAL: true,
+			busyTimeout: 0,
 		}).pipe(Effect.provide(Reactivity.layer));
 		yield* reader`PRAGMA foreign_keys = ON`;
 
@@ -120,6 +123,7 @@ export const openTelemetryReader = (
 				readwrite: false,
 				create: false,
 				disableWAL: true,
+				busyTimeout: 0,
 			}),
 		),
 		Effect.provide(Reactivity.layer),
