@@ -67,6 +67,24 @@ const degradedConfiguration: BelfryConfiguration = {
 		cursorSecretPath: join(degradedStateDirectory, "cursor.key"),
 	},
 };
+const localhostStateDirectory = mkdtempSync(join(tmpdir(), "belfry-daemon-localhost-"));
+const localhostPort = await availablePort();
+const localhostConfiguration: BelfryConfiguration = {
+	...defaultBelfryConfiguration,
+	daemon: {
+		...defaultBelfryConfiguration.daemon,
+		host: "localhost",
+		port: localhostPort,
+		stateDirectory: localhostStateDirectory,
+		registryPath: join(localhostStateDirectory, "daemon.json"),
+		lockPath: join(localhostStateDirectory, "daemon.lock"),
+	},
+	storage: { ...defaultBelfryConfiguration.storage, databasePath: join(localhostStateDirectory, "telemetry.db") },
+	query: {
+		...defaultBelfryConfiguration.query,
+		cursorSecretPath: join(localhostStateDirectory, "cursor.key"),
+	},
+};
 const failedWriterStateDirectory = mkdtempSync(join(tmpdir(), "belfry-daemon-failed-writer-"));
 const failedWriterPort = await availablePort();
 const failedWriterConfiguration: BelfryConfiguration = {
@@ -340,6 +358,10 @@ const result = await Effect.runPromise(
 					}),
 				}),
 			);
+			const localhostDaemon = yield* startDaemonServer({ configuration: localhostConfiguration });
+			const localhostHealth = (yield* Effect.promise(() =>
+				fetch(`${localhostDaemon.endpoint}/api/health`).then((response) => response.json()),
+			)) as { daemon?: { endpoint?: string } };
 			const degradedDaemon = yield* startDaemonServer({ configuration: degradedConfiguration });
 			const degradedHealthResponse = yield* Effect.promise(() => fetch(`${degradedDaemon.endpoint}/api/health`));
 			const degradedHealth = (yield* Effect.promise(() => degradedHealthResponse.json())) as {
@@ -432,6 +454,9 @@ const result = await Effect.runPromise(
 
 			return {
 				host: daemon.host,
+				localhostHost: localhostDaemon.host,
+				localhostEndpoint: localhostDaemon.endpoint,
+				localhostHealthEndpoint: localhostHealth.daemon?.endpoint,
 				webStatus: webRoot.status,
 				cursorSecretBytes: readFileSync(configuration.query.cursorSecretPath).byteLength,
 				webHasWorkbench: webRootBody.includes("Belfry · Local observability"),

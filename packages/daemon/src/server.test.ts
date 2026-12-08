@@ -25,6 +25,8 @@ describe("Belfry Daemon HTTP stack", () => {
 		const result = runHarness();
 
 		assert.strictEqual(result.host, "127.0.0.1");
+		assert.strictEqual(result.localhostHost, "localhost");
+		assert.strictEqual(result.localhostEndpoint, result.localhostHealthEndpoint);
 		assert.strictEqual(result.cursorSecretBytes, 32);
 		assert.strictEqual(result.webStatus, 200);
 		assert.strictEqual(result.webHasWorkbench, true);
