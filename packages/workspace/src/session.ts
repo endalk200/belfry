@@ -182,7 +182,6 @@ export const makeWorkspaceSession = ({
 				servicesLoaded.at = Date.now();
 				update({ services: services.items });
 			}
-			const previousTraces = results.traces.items;
 			if (loaded.signal === "traces") results.traces = loaded;
 			else results.logs = loaded;
 			update({ results: loaded, error: "", phase: "ready" });
@@ -195,7 +194,7 @@ export const makeWorkspaceSession = ({
 				}),
 				"replace",
 			);
-			if (loaded.signal === "traces") refreshTrace(previousTraces, loaded.items);
+			if (loaded.signal === "traces") refreshTrace(loaded.items);
 		} catch (error) {
 			if (signal.aborted) return;
 			const { kind, message } = presentWorkspaceError(error);
@@ -217,14 +216,14 @@ export const makeWorkspaceSession = ({
 		if (traceId !== undefined) void loadTrace(traceId);
 	};
 
-	/** Reloads the open trace when its listed summary changed, or often enough to pick up late spans and logs. */
-	const refreshTrace = (before: ReadonlyArray<TraceSummary>, after: ReadonlyArray<TraceSummary>) => {
+	/** Reloads the open trace when its detail no longer matches the list, or often enough to pick up late logs. */
+	const refreshTrace = (listed: ReadonlyArray<TraceSummary>) => {
+		const { trace } = current;
 		const traceId = activeTraceId(current.workspace);
 		if (traceId === undefined || traceRequest !== undefined) return;
-		const previous = before.find((item) => item.traceId === traceId);
-		const latest = after.find((item) => item.traceId === traceId);
-		const changed = previous !== undefined && latest !== undefined && stableKey(previous) !== stableKey(latest);
-		if (changed || Date.now() - traceLoadedAt >= backgroundReloadMs) void loadTrace(traceId);
+		const summary = listed.find((item) => item.traceId === traceId);
+		const outdated = summary !== undefined && trace?.status === "loaded" && !describes(summary, trace.detail);
+		if (outdated || Date.now() - traceLoadedAt >= backgroundReloadMs) void loadTrace(traceId);
 	};
 
 	const loadTrace = async (traceId: string): Promise<void> => {
@@ -370,6 +369,12 @@ const searchResults = async (
 
 const resultIds = (results: WorkspaceResults): ReadonlyArray<string> =>
 	results.signal === "traces" ? results.items.map((item) => item.traceId) : results.items.map((item) => item.id);
+
+/** A trace detail repeats every field of its summary. */
+const describes = (summary: TraceSummary, detail: TraceDetail): boolean =>
+	(Object.keys(summary) as ReadonlyArray<keyof TraceSummary>).every(
+		(key) => stableKey(summary[key]) === stableKey(detail[key]),
+	);
 
 const queryKey = ({ signal, traceQuery, logQuery, logCorrelation }: WorkspaceState): string =>
 	stableKey({ signal, query: signal === "traces" ? traceQuery : logQuery, logCorrelation });
