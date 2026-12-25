@@ -73,6 +73,8 @@ const busyMinutes = 60;
 /** A day takes roughly 200 MB, and Belfry starts deleting the oldest telemetry at 1 GiB by default. */
 const maximumDays = 4;
 const batchRecords = 2_000;
+/** The lowest value Belfry accepts for `query.max_results`, so every valid configuration allows it. */
+const queryPageSize = 100;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Services
@@ -762,7 +764,11 @@ Caused by: java.sql.SQLTransientConnectionException: request timed out after 300
 			trace.log(severity, `${severity.toLowerCase()} message outside any trace`, {}, { service: inventory });
 		}
 		trace.log(undefined, "message without a severity", {}, { service: inventory });
-		trace.span(inventory, "reload configuration", {}, () => trace.wait(8));
+		// Every recording with logs needs a correlated one, or a later run cannot tell that they were delivered.
+		trace.span(inventory, "reload configuration", {}, () => {
+			trace.wait(8);
+			trace.log("INFO", "configuration reloaded");
+		});
 	},
 ];
 
@@ -899,14 +905,15 @@ class BelfryClient {
 		}
 	}
 
-	async send(recorders: ReadonlyArray<Recorder>): Promise<void> {
+	/** Traces and logs are separate requests, so an interrupted run can deliver one without the other. */
+	async send(withSpans: ReadonlyArray<Recorder>, withLogs: ReadonlyArray<Recorder>): Promise<void> {
 		const spans = groupByService(
-			recorders.flatMap((trace) =>
+			withSpans.flatMap((trace) =>
 				trace.spans.map((span) => ({ service: span.service, value: otlpSpan(trace.traceId, span) })),
 			),
 		);
 		const logs = groupByService(
-			recorders.flatMap((trace) => trace.logs.map((log) => ({ service: log.service, value: otlpLog(log) }))),
+			withLogs.flatMap((trace) => trace.logs.map((log) => ({ service: log.service, value: otlpLog(log) }))),
 		);
 		if (spans.length > 0) {
 			await this.#post("/v1/traces", {
@@ -926,21 +933,24 @@ class BelfryClient {
 		}
 	}
 
-	/** Trace IDs of demo telemetry already in the Store. */
-	async existingTraceIds(fromUs: number, toUs: number): Promise<Set<string>> {
+	/** Trace IDs of the demo traces, or of the traces with demo logs, already in the Store. */
+	async storedTraceIds(signal: "traces" | "logs", fromUs: number, toUs: number): Promise<Set<string>> {
 		const traceIds = new Set<string>();
 		let cursor: string | undefined;
 		do {
-			const page = (await this.#post("/api/traces/search", {
+			const page = (await this.#post(`/api/${signal}/search`, {
 				fromNs: nanoseconds(fromUs),
 				toNs: nanoseconds(toUs),
-				services: services.map(({ name, namespace, environment }) => ({ name, namespace, environment })),
+				services: [
+					...services.map(({ name, namespace, environment }) => ({ name, namespace, environment })),
+					{ name: "unknown_service" },
+				],
 				attributes: [],
 				sort: "newest",
-				limit: 500,
+				limit: queryPageSize,
 				cursor,
-			})) as { items: ReadonlyArray<{ traceId: string }>; nextCursor?: string | null };
-			for (const { traceId } of page.items) traceIds.add(traceId);
+			})) as { items: ReadonlyArray<{ traceId?: string | null }>; nextCursor?: string | null };
+			for (const { traceId } of page.items) if (typeof traceId === "string") traceIds.add(traceId);
 			cursor = page.nextCursor ?? undefined;
 		} while (cursor !== undefined);
 		return traceIds;
@@ -993,22 +1003,29 @@ const main = async (): Promise<void> => {
 		return finished;
 	};
 
-	const existing = await client.existingTraceIds((firstMinute - longestTraceMinutes) * minuteUs, startedUs);
-	const missing = finishedBy(startedUs).filter((trace) => !existing.has(trace.traceId));
+	const searchFromUs = (firstMinute - longestTraceMinutes) * minuteUs;
+	const [storedTraces, storedLogs] = await Promise.all([
+		client.storedTraceIds("traces", searchFromUs, startedUs),
+		client.storedTraceIds("logs", searchFromUs, startedUs),
+	]);
+	const needsSpans = (trace: Recorder) => !storedTraces.has(trace.traceId);
+	const needsLogs = (trace: Recorder) => trace.logs.length > 0 && !storedLogs.has(trace.traceId);
+	const missing = finishedBy(startedUs).filter((trace) => needsSpans(trace) || needsLogs(trace));
 	let batch: Array<Recorder> = [];
 	for (const [index, trace] of missing.entries()) {
 		batch.push(trace);
 		const records = sum(batch.map(({ spans, logs }) => spans.length + logs.length));
 		if (records < batchRecords && index < missing.length - 1) continue;
-		await client.send(batch);
+		await client.send(batch.filter(needsSpans), batch.filter(needsLogs));
 		batch = [];
 		if (process.stdout.isTTY) process.stdout.write(`\rSent ${index + 1} of ${missing.length} traces`);
 	}
 	if (process.stdout.isTTY && missing.length > 0) process.stdout.write("\n");
+	const addedTraces = missing.filter(needsSpans);
 	console.log(
-		`Added ${missing.length} traces, ${sum(missing.map(({ spans }) => spans.length))} spans, and ` +
-			`${sum(missing.map(({ logs }) => logs.length))} logs covering ${days} day(s); ` +
-			`${existing.size} demo traces were already there.`,
+		`Added ${addedTraces.length} traces, ${sum(addedTraces.map(({ spans }) => spans.length))} spans, and ` +
+			`${sum(missing.filter(needsLogs).map(({ logs }) => logs.length))} logs covering ${days} day(s); ` +
+			`${storedTraces.size} demo traces were already there.`,
 	);
 	console.log(`Open ${client.endpoint}/traces`);
 
@@ -1016,7 +1033,8 @@ const main = async (): Promise<void> => {
 	console.log("Sending live traffic. Press Ctrl+C to stop.");
 	while (true) {
 		await Bun.sleep(2_000);
-		await client.send(finishedBy(nowUs()));
+		const finished = finishedBy(nowUs());
+		await client.send(finished, finished);
 	}
 };
 
