@@ -306,8 +306,10 @@ test("counts text-only error logs and honors explicit severity numbers", async (
 	}));
 	await page.route("**/api/logs/search", (route) => json(route, { ...logPage, items }));
 	await page.goto("/logs?paused=1");
-	await expect(page.getByRole("button", { name: "2 errors" })).toBeVisible();
+	await expect(page.getByText("2 errors", { exact: true })).toBeVisible();
 	await expect(page.locator(".results-table .badge.error")).toHaveCount(2);
+	await page.getByRole("button", { name: "Filter by severity number ≥ 17" }).click();
+	await expect(page).toHaveURL(/minimumSeverity=17/u);
 });
 
 test("explains store failures and keeps stale status visible on a narrow trace", async ({ page }) => {
