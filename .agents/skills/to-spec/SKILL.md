@@ -1,12 +1,12 @@
 ---
 name: to-spec
-description: Turn the current conversation into a spec and publish it to the project issue tracker — no interview, just synthesis of what you've already discussed.
+description: "Turn the current conversation into a spec and publish it to the project issue tracker: no interview, just synthesis of what you've already discussed."
 disable-model-invocation: true
 ---
 
-This skill takes the current conversation context and codebase understanding and produces a spec (you may know this document as a PRD). Do NOT interview the user — just synthesize what you already know.
+This skill takes the current conversation context and codebase understanding and produces a spec. Synthesize what is already agreed; ask only about an unresolved decision that would materially change the public contract, product behavior, or agreed scope.
 
-The issue tracker and triage label vocabulary should have been provided to you — run `setup-skills` if not.
+The issue tracker and triage label vocabulary should have been provided to you. If not, run `setup-skills` first.
 
 ## Process
 
@@ -14,7 +14,7 @@ The issue tracker and triage label vocabulary should have been provided to you �
 
 2. Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better - the ideal number is one.
 
-Check with the user that these seams match their expectations.
+State the selected seams, each with a one-line note on what it catches and what it misses, and continue. Ask only when a seam would change the agreed public contract, product behavior, or scope.
 
 3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label - no need for additional triage.
 
@@ -30,7 +30,7 @@ The solution to the problem, from the user's perspective.
 
 ## User Stories
 
-A focused, numbered list of user stories. Each story should describe a distinct actor, capability, and benefit rather than repeating minor variations. Use this format:
+A numbered list of user stories. Each user story should be in the format of:
 
 1. As an <actor>, I want a <feature>, so that <benefit>
 
@@ -38,11 +38,7 @@ A focused, numbered list of user stories. Each story should describe a distinct 
 1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
 </user-story-example>
 
-Cover the important user-visible behaviors without duplicating requirements that are better expressed as acceptance criteria.
-
-## Acceptance Criteria
-
-A numbered list of observable, testable conditions that must be true for the spec to be complete. Cover relevant success paths, failure paths, permissions, boundaries, and edge cases. Trace each criterion to a user story when practical.
+Include the user stories needed to cover the agreed scope.
 
 ## Implementation Decisions
 
@@ -58,7 +54,7 @@ A list of implementation decisions that were made. This can include:
 
 Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
 
-Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.
+Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
 
 ## Testing Decisions
 
