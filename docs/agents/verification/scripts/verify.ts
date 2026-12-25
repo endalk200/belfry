@@ -120,14 +120,15 @@ const mustRun = async (argv: ReadonlyArray<string>, env?: Record<string, string>
 	return result.stdout.trim();
 };
 
-/** Processes that are this run's Daemon or Chrome. Merely mentioning the scratch path, as a shell might, is not enough. */
+/** Processes that are this run's Daemon, seeder, or Chrome. Merely mentioning the scratch path, as a shell might, is not enough. */
 const runProcesses = async (record: RunRecord): Promise<ReadonlyArray<{ pid: number; command: string }>> =>
 	(await mustRun(["ps", "-axww", "-o", "pid=,command="]))
 		.split("\n")
 		.map((line) => line.trim().match(/^(\d+) (.*)$/u))
 		.flatMap((match) => (match === null ? [] : [{ pid: Number(match[1]), command: match[2] ?? "" }]))
 		.filter(({ command }) => {
-			if (command.startsWith(`${belfryCommand(record, []).join(" ")} `)) return true;
+			const started = [belfryCommand(record, []), [record.bun, seederPath(record)]];
+			if (started.some((argv) => command.startsWith(`${argv.join(" ")} `))) return true;
 			const [executable = "", ...flags] = command.split(" --");
 			return existsSync(executable) && flags.includes(`user-data-dir=${join(record.scratch, "chrome")}`);
 		});
@@ -183,9 +184,11 @@ const buildSnapshot = async (scratch: string): Promise<string> => {
 		}),
 	);
 	await symlink(join(repoRoot, "node_modules"), join(snapshot, "node_modules"));
+	// Taken before the build, which can regenerate a tracked file and so differ from an up-to-date checkout.
+	const sources = hashSources(snapshot, paths);
 	await mustRun([process.execPath, "run", "build"], undefined, snapshot);
 	await rename(join(snapshot, "apps", "cli", "dist"), join(scratch, "app"));
-	const sources = hashSources(snapshot, paths);
+	await rename(join(snapshot, "scripts", "seed-telemetry.ts"), seederPath({ scratch }));
 	await rm(snapshot, { recursive: true, force: true });
 	return sources;
 };
@@ -262,9 +265,11 @@ const sendFixture = (record: RunRecord) => [
 	join(repoRoot, "scripts", "otel-sdk-fixture.ts"),
 	record.endpoint,
 ];
+/** The run's own copy, so its command line tells Cleanup whose seeder it is. */
+const seederPath = ({ scratch }: Pick<RunRecord, "scratch">) => join(scratch, "seed-telemetry.ts");
 const sendSeed = (record: RunRecord, args: ReadonlyArray<string>) => [
-	process.execPath,
-	join(repoRoot, "scripts", "seed-telemetry.ts"),
+	record.bun,
+	seederPath(record),
 	...args,
 	"--endpoint",
 	record.endpoint,
@@ -525,6 +530,19 @@ const grammar: Record<string, { readonly words: number; readonly target: boolean
 	capture: { words: 1, target: false },
 };
 
+/** An absolute URL, or a path that resolves to one, could lead to another Belfry and so to evidence about the wrong one. */
+const isPath = (path: string): boolean => {
+	const base = "http://127.0.0.1";
+	return path.startsWith("/") && URL.parse(path, base)?.origin === base;
+};
+const isPattern = (source: string): boolean => {
+	try {
+		return new RegExp(source, "u") instanceof RegExp;
+	} catch {
+		return false;
+	}
+};
+
 type Step = { readonly text: string; readonly action: string; readonly words: ReadonlyArray<string> } & {
 	readonly values: TargetValues;
 };
@@ -567,12 +585,16 @@ const parseStep = (argv: ReadonlyArray<string>): Step => {
 		if (values[name] !== undefined && !/^\d+$/u.test(values[name])) reject(`--${name} takes a whole number.`);
 	if (values.attribute !== undefined && !/^[\w-]+=/u.test(values.attribute))
 		reject("--attribute takes <name>=<value>.");
+	const [word = ""] = words;
+	if (action === "goto" && !isPath(word)) reject("goto takes a path, such as /traces.");
+	if (action === "resize" && !words.every((size) => /^[1-9]\d*$/u.test(size))) reject("Usage: resize 390 844");
+	if (action === "capture" && !/^[a-z0-9][a-z0-9/-]*$/u.test(word))
+		reject("Usage: capture <feature>/<state>, in lower case.");
+	if (values.url !== undefined && !isPattern(values.url)) reject("--url takes a regular expression.");
 	return { text, action, words, values };
 };
 
-const saveCapture = async (page: Page, name: string | undefined): Promise<void> => {
-	if (name === undefined || !/^[a-z0-9][a-z0-9/-]*$/u.test(name))
-		throw new Failure("Usage: browser capture <feature>/<state>, in lower case.");
+const saveCapture = async (page: Page, name: string): Promise<void> => {
 	const path = join(evidence, name);
 	await mkdir(dirname(path), { recursive: true });
 	await Promise.all([
@@ -627,10 +649,7 @@ const browser = async (args: ReadonlyArray<string>): Promise<void> => {
 };
 
 const goto = async (page: Page, endpoint: string, path: string): Promise<void> => {
-	// An absolute URL could lead to another Belfry, and so to evidence about the wrong one.
-	const url = new URL(path, endpoint);
-	if (!path.startsWith("/") || url.origin !== endpoint) throw new Failure("goto takes a path, such as /traces.");
-	const response = await page.goto(url.href);
+	const response = await page.goto(new URL(path, endpoint).href);
 	if (response !== null && !response.ok()) throw new Failure(`${path} returned HTTP ${response.status()}`);
 };
 
@@ -648,8 +667,7 @@ const performStep = async (record: RunRecord, page: Page, { action, values, word
 		uncheck: () => locate(page, values).uncheck(),
 		press: () => page.keyboard.press(argument),
 		resize: async () => {
-			const [width = Number.NaN, height = Number.NaN] = words.map(Number);
-			if (!(width > 0 && height > 0)) throw new Failure("Usage: resize 390 844");
+			const [width = 0, height = 0] = words.map(Number);
 			await page.setViewportSize({ width, height });
 			await writeFile(join(record.scratch, "viewport.json"), JSON.stringify({ width, height }));
 		},
