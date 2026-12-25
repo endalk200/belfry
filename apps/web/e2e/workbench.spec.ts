@@ -296,6 +296,15 @@ test("keeps the inspector section and distinguishes Services with the same name"
 	await page.getByRole("button", { name: "Inspect span charge card" }).click();
 	await expect(page.getByRole("button", { name: "Events (0)" })).toHaveAttribute("aria-pressed", "true");
 	await expect(page.getByText("No span events.")).toBeVisible();
+
+	const openLog = page.locator(".trace-log-strip .correlated-log").first();
+	await openLog.click();
+	await expect(page.getByRole("button", { name: "Attributes" })).toHaveAttribute("aria-pressed", "true");
+	await page.getByRole("button", { name: "Close log" }).click();
+	await expect(page.getByRole("button", { name: "Events (0)" })).toHaveAttribute("aria-pressed", "true");
+	await openLog.click();
+	await page.getByRole("button", { name: "Inspect span GET /checkout" }).click();
+	await expect(page.getByRole("button", { name: "Events (1)" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("counts text-only error logs and honors explicit severity numbers", async ({ page }) => {
