@@ -160,6 +160,33 @@ describe("Workspace session", () => {
 		assert.strictEqual(traceLoads(), 3);
 	});
 
+	it("reloads the open trace when it enters the results with a newer summary than its detail", async () => {
+		const source = makeSource();
+		source.replace("searchTraces", async () => ({ ...page([]), truncated: true }));
+		const { session } = await open(`/traces/${traceId}?paused=1`, { source });
+		assert.strictEqual(source.calls("getTrace").length, 1);
+
+		source.replace("searchTraces", async () => page([{ ...traceSummary, spanCount: 3 }]));
+		source.replace("getTrace", async () => ({ ...traceDetail, spanCount: 3 }));
+		session.refresh();
+		await settle();
+		const { trace } = session.snapshot();
+		assert.strictEqual(trace?.status === "loaded" && trace.detail.spanCount, 3);
+		assert.strictEqual(source.calls("getTrace").length, 2);
+	});
+
+	it("loads a linked trace once when its detail arrives before the results", async () => {
+		const source = makeSource();
+		let reply = () => {};
+		source.replace("searchTraces", () => new Promise((resolve) => (reply = () => resolve(page([traceSummary])))));
+		const { session } = await open(`/traces/${traceId}?paused=1`, { source });
+		assert.strictEqual(session.snapshot().trace?.status, "loaded");
+		reply();
+		await settle();
+		assert.strictEqual(session.snapshot().results.items.length, 1);
+		assert.strictEqual(source.calls("getTrace").length, 1);
+	});
+
 	it("keeps a loaded trace when a background reload fails, and reports a first load that fails", async () => {
 		const source = makeSource();
 		const { session } = await open(`/traces/${traceId}`, { source });
