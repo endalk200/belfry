@@ -122,16 +122,26 @@ bun run release:smoke
 ```
 
 To work on the Workspace with realistic data, fill the running Daemon with demo
-traces and logs, then open the web app with hot reload against it:
+traces and logs:
 
 ```sh
 bun run seed          # last 24 hours; add --days 4 for more history
 bun run seed --live   # also keep sending new traffic until Ctrl+C
+```
+
+Then, in another terminal, open the web app with hot reload against that Daemon:
+
+```sh
 bun run dev:web
 ```
 
-Seeding only adds telemetry, nearly all under the `demo-shop` namespace, and skips anything
-it already sent. The data ages out through normal retention.
+> Seeding writes to your real Telemetry Store, at roughly 200–250 MB per day of
+> history. If that takes the Store over its size limit, retention deletes the
+> oldest telemetry, including your own.
+
+The seeder never deletes anything itself. Nearly all demo data is under the
+`demo-shop` namespace, and a later run skips what is already stored. Run one
+seeder at a time, because overlapping runs can store the same logs twice.
 
 Start with the [documentation index](docs/00-index.md),
 [operations and security guide](docs/11-operations-security.md), or

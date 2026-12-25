@@ -996,7 +996,7 @@ const main = async (): Promise<void> => {
 	/** Return traces that finished since the last call, recording any newly started minutes. */
 	const finishedBy = (timeUs: number): ReadonlyArray<Recorder> => {
 		for (; nextMinute <= minuteAt(timeUs); nextMinute += 1) {
-			unfinished.push(...recordMinute(nextMinute, nextMinute > minuteAt(startedUs) - busyMinutes));
+			unfinished.push(...recordMinute(nextMinute, nextMinute > minuteAt(timeUs) - busyMinutes));
 		}
 		const finished = unfinished.filter((trace) => trace.completeUs <= timeUs);
 		unfinished = unfinished.filter((trace) => trace.completeUs > timeUs);
@@ -1011,15 +1011,21 @@ const main = async (): Promise<void> => {
 	const needsSpans = (trace: Recorder) => !storedTraces.has(trace.traceId);
 	const needsLogs = (trace: Recorder) => trace.logs.length > 0 && !storedLogs.has(trace.traceId);
 	const missing = finishedBy(startedUs).filter((trace) => needsSpans(trace) || needsLogs(trace));
-	let batch: Array<Recorder> = [];
-	for (const [index, trace] of missing.entries()) {
-		batch.push(trace);
-		const records = sum(batch.map(({ spans, logs }) => spans.length + logs.length));
-		if (records < batchRecords && index < missing.length - 1) continue;
-		await client.send(batch.filter(needsSpans), batch.filter(needsLogs));
-		batch = [];
-		if (process.stdout.isTTY) process.stdout.write(`\rSent ${index + 1} of ${missing.length} traces`);
-	}
+	/** Send in bounded requests: a live session that resumes after a long sleep has as much to deliver as a backfill. */
+	const deliver = async (traces: ReadonlyArray<Recorder>, onProgress: (sent: number) => void = () => {}) => {
+		let batch: Array<Recorder> = [];
+		for (const [index, trace] of traces.entries()) {
+			batch.push(trace);
+			const records = sum(batch.map(({ spans, logs }) => spans.length + logs.length));
+			if (records < batchRecords && index < traces.length - 1) continue;
+			await client.send(batch.filter(needsSpans), batch.filter(needsLogs));
+			batch = [];
+			onProgress(index + 1);
+		}
+	};
+	await deliver(missing, (sent) => {
+		if (process.stdout.isTTY) process.stdout.write(`\rSent ${sent} of ${missing.length} traces`);
+	});
 	if (process.stdout.isTTY && missing.length > 0) process.stdout.write("\n");
 	const addedTraces = missing.filter(needsSpans);
 	console.log(
@@ -1033,8 +1039,7 @@ const main = async (): Promise<void> => {
 	console.log("Sending live traffic. Press Ctrl+C to stop.");
 	while (true) {
 		await Bun.sleep(2_000);
-		const finished = finishedBy(nowUs());
-		await client.send(finished, finished);
+		await deliver(finishedBy(nowUs()));
 	}
 };
 
