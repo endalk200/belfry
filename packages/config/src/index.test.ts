@@ -241,13 +241,28 @@ otlp_endpoint = "not-a-url"
 		),
 	);
 
+	it.effect("does not hide an out-of-range file value behind a valid env override during validation", () =>
+		Effect.gen(function* () {
+			const report = yield* validateBelfryConfigFromEnvironment({
+				[CONFIG_PATH_ENV]: "/tmp/belfry-out-of-range-port.toml",
+				[BELFRY_DAEMON_PORT_ENV]: "4400",
+			});
+
+			assert.strictEqual(report.file._tag, "invalid");
+			assert.include(report.file.message, 'Invalid daemon.port value "99999"');
+			assert.strictEqual(report.env._tag, "valid");
+			assert.strictEqual(report.effective._tag, "valid");
+			assert.strictEqual(report.config?.daemon.port, 4_400);
+		}).pipe(Effect.provide(fileSystemLayer({ "/tmp/belfry-out-of-range-port.toml": "[daemon]\nport = 99999\n" }))),
+	);
+
 	it.effect("rejects interface preferences outside the authoritative bounded cadence and lookback", () =>
 		Effect.gen(function* () {
 			const report = yield* validateBelfryConfigFromEnvironment({
 				[CONFIG_PATH_ENV]: "/tmp/belfry-invalid-interface-config.toml",
 			});
 
-			assert.strictEqual(report.file._tag, "valid");
+			assert.strictEqual(report.file._tag, "invalid");
 			assert.strictEqual(report.effective._tag, "invalid");
 			assert.match(report.effective.message, /interfaces\.refresh_interval_ms/u);
 		}).pipe(
