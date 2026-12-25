@@ -535,6 +535,8 @@ const validateResolvedConfigSources = (sources: ResolvedConfigSources) =>
 				source._tag === "missingDefault"
 					? Effect.succeed(warningStatus(`No config file found at ${sources.path.path}; using defaults.`))
 					: belfryConfigDescriptor.parse(source.provider).pipe(
+							// Check bounds on the file alone, so an override cannot hide an out-of-range value.
+							Effect.tap(validateConfigurationBounds),
 							Effect.as<ConfigSourceStatus>(validStatus(`Config file is valid at ${sources.path.path}.`)),
 							Effect.catch((error) => Effect.succeed(invalidStatus(formatConfigError(error)))),
 						),
@@ -890,7 +892,7 @@ const parseEffectiveConfig = (sources: ResolvedConfigSources): Effect.Effect<Bel
 		);
 
 		const config = yield* belfryConfigDescriptor.parse(provider);
-		yield* validateEffectiveConfiguration(config);
+		yield* validateConfigurationBounds(config);
 
 		yield* Effect.annotateCurrentSpan({
 			"belfry.config.effective_status": "valid",
@@ -918,9 +920,7 @@ const warningStatus = (message: string): ConfigSourceStatus => ({
 	message,
 });
 
-const validateEffectiveConfiguration = (
-	config: BelfryConfiguration,
-): Effect.Effect<void, InvalidBelfryConfiguration> => {
+const validateConfigurationBounds = (config: BelfryConfiguration): Effect.Effect<void, InvalidBelfryConfiguration> => {
 	const invalid = (path: string, value: unknown, expected: string) =>
 		Effect.fail(new InvalidBelfryConfiguration({ path, value: String(value), expected }));
 	if (!isLoopbackHost(config.daemon.host)) {

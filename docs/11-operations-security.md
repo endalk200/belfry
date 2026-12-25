@@ -59,7 +59,8 @@ available. State directories are forced to mode `0700` and the database,
 registry, lock, and cursor-secret files to `0600` on POSIX systems.
 
 All operational safety limits are regular TOML keys and are checked by
-`belfry config validate` before the Daemon starts:
+`belfry config validate` before the Daemon starts. The file is checked on its
+own as well, so an environment override does not hide an out-of-range value:
 
 | Section | Keys | Valid range / invariant |
 | --- | --- | --- |
