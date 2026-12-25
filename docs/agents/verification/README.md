@@ -44,7 +44,7 @@ Healthy when: every line starts with `ok` and the exit code is `0`. It checks th
 
 ### Browser
 
-`v browser steps` runs one action per line in the run's Chrome and stops at the first failure with exit code `1`. It checks the syntax of every step before running any:
+`v browser steps` runs one action per line in the run's Chrome and stops at the first failure with exit code `1`. It checks the syntax and arguments of every step before running any:
 
 ```sh
 v browser steps <<'STEPS'
@@ -106,7 +106,7 @@ When you collect proof:
 v cleanup
 ```
 
-Cleanup stops the Daemon and Chrome that carry this run's scratch path, deletes the scratch directory with its Store, and lists the evidence. It works after a failed or interrupted Launch, and running it twice is safe. Evidence stays in `.verification/<run>/`, so a run name cannot be reused until you delete that directory.
+Cleanup stops the Daemon, Chrome, and any seeder that carry this run's scratch path, deletes the scratch directory with its Store, and lists the evidence. It works after a failed or interrupted Launch, and running it twice is safe. Evidence stays in `.verification/<run>/`, so a run name cannot be reused until you delete that directory.
 
 Always clean up, also after a failure. The Daemon and Chrome keep running after your shell exits.
 
