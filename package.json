@@ -8,6 +8,7 @@
 		"changeset": "changeset",
 		"dev": "bun run belfry --",
 		"dev:watch": "turbo watch build",
+		"dev:web": "bun run --filter @belfry/web dev",
 		"build": "turbo run build",
 		"lint": "turbo run lint",
 		"lint:fix": "turbo run lint:fix",
@@ -20,6 +21,7 @@
 		"release:smoke": "bun run scripts/smoke-npm-package.ts",
 		"release:verify": "bun run scripts/verify-npm-package.ts",
 		"belfry": "bun --conditions=development run apps/cli/src/bin.ts --",
+		"seed": "bun run scripts/seed-telemetry.ts",
 		"sync-cli-version": "bun run scripts/sync-cli-version.ts",
 		"version-packages": "changeset version --allow-no-changes && bun run sync-cli-version"
 	},

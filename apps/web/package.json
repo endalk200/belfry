@@ -13,6 +13,7 @@
 	"scripts": {
 		"build": "vite build",
 		"check-types": "tsc -p tsconfig.json --noEmit",
+		"dev": "vite --host 127.0.0.1",
 		"dev:e2e": "vite --host 127.0.0.1 --port 4173 --strictPort",
 		"format": "biome format --write package.json tsconfig.json vite.config.ts playwright.config.ts index.html e2e src",
 		"format:check": "biome format package.json tsconfig.json vite.config.ts playwright.config.ts index.html e2e src",

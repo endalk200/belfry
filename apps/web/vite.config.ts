@@ -18,6 +18,12 @@ export default defineConfig({
 	resolve: {
 		conditions: ["development"],
 	},
+	server: {
+		proxy: {
+			"/api": process.env.BELFRY_DEV_ENDPOINT ?? "http://127.0.0.1:4318",
+			"/openapi.json": process.env.BELFRY_DEV_ENDPOINT ?? "http://127.0.0.1:4318",
+		},
+	},
 	build: {
 		target: "es2022",
 	},
