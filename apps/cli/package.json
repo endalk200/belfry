@@ -1,6 +1,6 @@
 {
 	"name": "@belfry/cli",
-	"version": "0.1.6",
+	"version": "0.1.7",
 	"description": "Local-only OpenTelemetry trace and log workbench for application development",
 	"private": false,
 	"type": "module",
