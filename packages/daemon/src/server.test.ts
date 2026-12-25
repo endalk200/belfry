@@ -117,6 +117,11 @@ describe("Belfry Daemon HTTP stack", () => {
 		assert.isBelow(Number(result.responsiveHealthDurationMs), 250);
 		assert.strictEqual(result.restartedQueryStatus, 200);
 		assert.strictEqual(result.restartedQueryCount, 0);
+		// The query deadline is 5 seconds, so a prompt answer means the exit itself was noticed.
+		assert.strictEqual(result.exitedQueryStatus, 503);
+		assert.strictEqual(result.exitedQueryCode, "store_unavailable");
+		assert.isBelow(Number(result.exitedQueryDurationMs), 2_500);
+		assert.strictEqual(result.queryAfterExitStatus, 200);
 	}, 30_000);
 });
 
