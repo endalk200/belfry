@@ -1,706 +1,355 @@
-import type {
-	LogDetail,
-	LogSummary,
-	OtlpAnyValue,
-	SpanDetail,
-	TelemetryAttributes,
-	TraceDetail,
-} from "@belfry/telemetry";
+import type { LogDetail, LogSummary, OtlpAnyValue, SpanDetail, TelemetryAttributes } from "@belfry/telemetry";
 import {
-	buildTraceWaterfall,
 	formatAnyValue,
 	formatNanoseconds,
-	formatService,
-	formatSeverity,
 	formatSpanStatus,
 	formatTimestamp,
 	type WorkspaceAction,
-	type WorkspaceState,
 } from "@belfry/workspace";
-import { useMemo, useRef, useState } from "react";
-
-import { CloseIcon, CopyIcon, LogsIcon } from "./icons.js";
-import { serviceColor } from "./palette.js";
+import { ArrowUpRight, FileText, Layers, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { CopyId, ServiceName, Severity, Timestamp, timestamp } from "./telemetry.js";
 import { useVirtualWindow } from "./virtual-list.js";
 
-export function TraceDetailView({
-	trace,
+type Actions = { onAction: (action: WorkspaceAction) => void; onNotice: (message: string) => void };
+
+export function CorrelatedLogs({
 	logs,
-	workspace,
+	label,
 	onAction,
-	onOpenLog,
-	onClose,
-	onNotice,
+	selected,
 }: {
-	readonly trace: TraceDetail;
-	readonly logs: ReadonlyArray<LogSummary>;
-	readonly workspace: WorkspaceState;
-	readonly onAction: (action: WorkspaceAction) => void;
-	readonly onOpenLog: (log: LogSummary) => void;
-	readonly onClose: () => void;
-	readonly onNotice: (message: string) => void;
+	logs: readonly LogSummary[];
+	label: string;
+	selected?: string;
+	onAction: Actions["onAction"];
 }) {
-	const selectedSpan = trace.spans.find((span) => span.spanId === workspace.selectedSpanId);
-	const promoteAttribute = (key: string, value: string) =>
-		onAction({ type: "attribute-filter-promoted", signal: "traces", key, value });
-	return (
-		<article className="trace-detail" aria-labelledby="trace-title">
-			<div className="detail-heading">
-				<div className="detail-heading-main">
-					<h1 id="trace-title">{trace.rootOperation || "Unnamed operation"}</h1>
-					<div className="trace-heading-context">
-						{trace.services.length > 0 ? (
-							<span>{trace.services.map(formatService).join(" → ")}</span>
-						) : null}
-						<span>{trace.active ? "Running" : "Complete"}</span>
-						<time dateTime={formatTimestamp(trace.startTimeNs)}>{formatTimestamp(trace.startTimeNs)}</time>
-					</div>
-					<button
-						type="button"
-						className="copy-id"
-						onClick={() => void copyText(trace.traceId, onNotice)}
-						title="Copy trace ID"
-					>
-						<code>{trace.traceId}</code>
-						<CopyIcon />
-					</button>
-				</div>
-				<button type="button" className="detail-close" onClick={onClose} aria-label="Close trace detail">
-					<CloseIcon />
-				</button>
-			</div>
-			<div className="trace-summary">
-				<SummaryMetric label="Duration" value={formatNanoseconds(trace.durationNs)} />
-				<SummaryMetric label="Spans" value={String(trace.spanCount)} />
-				<SummaryMetric label="Errors" value={String(trace.errorCount)} alert={trace.errorCount > 0} />
-				<SummaryMetric label="Services" value={String(trace.services.length)} />
-			</div>
-			{trace.warnings.length > 0 || trace.spansTruncated ? (
-				<div className="trace-warnings">
-					{trace.warnings.map((warning) => (
-						<span key={warning}>Warning: {warning}</span>
-					))}
-					{trace.spansTruncated ? (
-						<span>
-							Showing the first {trace.spans.length} of {trace.spanCount} spans. Narrow the trace at the
-							source for a complete waterfall.
-						</span>
-					) : null}
-				</div>
-			) : null}
-
-			<Waterfall trace={trace} workspace={workspace} onAction={onAction} />
-
-			<div className="correlation-actions">
-				<button type="button" onClick={() => onAction({ type: "trace-logs-opened" })}>
-					<LogsIcon />
-					Open correlated trace logs
-				</button>
-				{selectedSpan !== undefined ? (
-					<button type="button" onClick={() => onAction({ type: "span-logs-opened" })}>
-						<LogsIcon />
-						Open correlated logs for selected span
-					</button>
-				) : null}
-			</div>
-
-			{selectedSpan === undefined ? (
-				<div className="detail-placeholder">
-					<p>Select a span in the waterfall to inspect its attributes, events, links, and logs.</p>
-				</div>
-			) : (
-				<SpanDetailPanel
-					span={selectedSpan}
-					logs={logs.filter((log) => log.spanId === selectedSpan.spanId)}
-					onOpenLog={onOpenLog}
-					onAction={onAction}
-					onFilterAttribute={promoteAttribute}
-					onNotice={onNotice}
-				/>
-			)}
-
-			<section className="trace-log-strip" aria-labelledby="trace-logs-title">
-				<div className="section-heading">
-					<h2 id="trace-logs-title">Trace logs</h2>
-					<span>{logs.length} records</span>
-				</div>
-				{logs.length === 0 ? (
-					<p className="muted">No logs reference this trace.</p>
-				) : (
-					<CorrelatedLogList logs={logs} onOpenLog={onOpenLog} label="Trace-correlated logs" />
-				)}
-			</section>
-		</article>
-	);
-}
-
-function Waterfall({
-	trace,
-	workspace,
-	onAction,
-}: {
-	readonly trace: TraceDetail;
-	readonly workspace: WorkspaceState;
-	readonly onAction: (action: WorkspaceAction) => void;
-}) {
-	const [zoom, setZoom] = useState(1);
 	const container = useRef<HTMLDivElement>(null);
-	const rows = useMemo(
-		() => buildTraceWaterfall(trace.spans, workspace.collapsedSpanIds),
-		[trace.spans, workspace.collapsedSpanIds],
-	);
-	const virtual = useVirtualWindow(container, rows.length, 36, 8);
-	const traceStart = trace.startTimeNs;
-	const traceDuration =
-		trace.durationNs ??
-		(rows.reduce((latest, row) => {
-			const end = row.span.endTimeNs ?? row.span.startTimeNs;
-			return end > latest ? end : latest;
-		}, traceStart) - traceStart ||
-			1n);
-
+	const height = 42;
+	const virtual = useVirtualWindow(container, logs.length, height, {
+		selectedId: selected,
+		selectedIndex: logs.findIndex((log) => log.id === selected),
+	});
 	return (
-		<section className="waterfall-section" aria-labelledby="waterfall-title">
-			<div className="section-heading">
-				<h2 id="waterfall-title">Span waterfall</h2>
-				<label className="zoom-control">
-					Scale{" "}
-					<input
-						type="range"
-						min="1"
-						max="4"
-						step="0.25"
-						value={zoom}
-						onChange={(event) => setZoom(Number(event.currentTarget.value))}
-					/>
-					<output>{zoom.toFixed(2)}×</output>
-				</label>
-			</div>
-			<div className="waterfall-scroll" ref={container}>
-				<div style={{ minWidth: `${Math.round(100 * zoom)}%` }}>
-					<div className="waterfall-header">
-						<span>Span / Service</span>
-						<span className="time-ruler" aria-hidden="true">
-							{[0, 1, 2, 3, 4].map((tick) => (
-								<span key={tick}>{formatNanoseconds((traceDuration * BigInt(tick)) / 4n)}</span>
-							))}
-						</span>
-						<span className="numeric">Duration</span>
-						<span className="numeric">Logs</span>
-					</div>
-					<div style={{ height: virtual.totalHeight }}>
-						<div style={{ transform: `translateY(${virtual.offset}px)` }}>
-							{rows.slice(virtual.start, virtual.end).map((row) => {
-								const selected = row.span.spanId === workspace.selectedSpanId;
-								const startPercent = ratio(row.span.startTimeNs - traceStart, traceDuration) * 100;
-								const duration =
-									row.span.endTimeNs === undefined ? 0n : row.span.endTimeNs - row.span.startTimeNs;
-								const widthPercent = Math.max(0.35, ratio(duration, traceDuration) * 100);
-								const clampedWidth = Math.min(100 - startPercent, widthPercent);
-								const status = spanStatus(row.span);
-								const barColor =
-									status === "Error"
-										? undefined
-										: status === "Running"
-											? undefined
-											: serviceColor(row.span.service.name);
-								const labelAfter = startPercent + clampedWidth <= 76;
-								const durationLabel = formatNanoseconds(
-									row.span.endTimeNs === undefined ? undefined : duration,
-								);
-								return (
-									<div
-										className={`waterfall-row${selected ? " selected" : ""}`}
-										key={row.span.spanId}
-									>
-										<div
-											className="span-name"
-											style={{ paddingInlineStart: `${12 + row.depth * 18}px` }}
-										>
-											{row.hasChildren ? (
-												<button
-													type="button"
-													className="collapse"
-													onClick={() =>
-														onAction({
-															type: "span-collapse-toggled",
-															spanId: row.span.spanId,
-														})
-													}
-													aria-label={`${row.collapsed ? "Expand" : "Collapse"} ${row.span.name}`}
-												>
-													{row.collapsed ? "▸" : "▾"}
-												</button>
-											) : (
-												<span className="leaf" aria-hidden="true">
-													·
-												</span>
-											)}
-											<button
-												type="button"
-												className="span-select"
-												aria-label={`Inspect span ${row.span.name}`}
-												onClick={() =>
-													onAction({
-														type: "span-selected",
-														traceId: trace.traceId,
-														spanId: row.span.spanId,
-													})
-												}
-											>
-												<strong>
-													{row.span.name}
-													{row.collapsed && row.hiddenDescendantCount > 0 ? (
-														<span className="hidden-count">
-															+{row.hiddenDescendantCount}
-														</span>
-													) : null}
-												</strong>
-												<small>
-													<span
-														className="service-dot"
-														aria-hidden="true"
-														style={{
-															backgroundColor: serviceColor(row.span.service.name),
-														}}
-													/>
-													{formatService(row.span.service)} · {status}
-												</small>
-											</button>
-										</div>
-										<div
-											className="timeline"
-											title={`starts +${formatNanoseconds(row.span.startTimeNs - traceStart)} · runs ${durationLabel}`}
-										>
-											<span
-												className={`timeline-bar status-${status.toLocaleLowerCase()}`}
-												style={{
-													insetInlineStart: `${startPercent}%`,
-													width: `${clampedWidth}%`,
-													...(barColor === undefined ? {} : { backgroundColor: barColor }),
-												}}
-											/>
-											<span
-												className={`bar-label${labelAfter ? "" : " before"}`}
-												style={
-													labelAfter
-														? {
-																insetInlineStart: `calc(${Math.min(100, startPercent + clampedWidth)}% + 6px)`,
-															}
-														: {
-																insetInlineEnd: `calc(${Math.max(0, 100 - startPercent)}% + 6px)`,
-															}
-												}
-											>
-												{durationLabel}
-											</span>
-										</div>
-										<span className="numeric">{durationLabel}</span>
-										<span className="numeric">{row.span.logCount}</span>
-									</div>
-								);
-							})}
-						</div>
-					</div>
-				</div>
-			</div>
-		</section>
-	);
-}
-
-function SpanDetailPanel({
-	span,
-	logs,
-	onOpenLog,
-	onAction,
-	onFilterAttribute,
-	onNotice,
-}: {
-	readonly span: SpanDetail;
-	readonly logs: ReadonlyArray<LogSummary>;
-	readonly onOpenLog: (log: LogSummary) => void;
-	readonly onAction: (action: WorkspaceAction) => void;
-	readonly onFilterAttribute: (key: string, value: string) => void;
-	readonly onNotice: (message: string) => void;
-}) {
-	const [tab, setTab] = useState<"overview" | "attributes" | "events" | "links">("overview");
-	const filterableAttributeKeys = useMemo(
-		() => new Set(span.filterableAttributeKeys ?? []),
-		[span.filterableAttributeKeys],
-	);
-	return (
-		<section className="bottom-detail" aria-labelledby="span-detail-title">
-			<div className="section-heading">
-				<div>
-					<p className="eyebrow">SELECTED SPAN</p>
-					<h2 id="span-detail-title">{span.name}</h2>
-				</div>
-				<button
-					type="button"
-					className="copy-id"
-					onClick={() => void copyText(span.spanId, onNotice)}
-					title="Copy span ID"
-				>
-					<code>{span.spanId}</code>
-					<CopyIcon />
-				</button>
-			</div>
-			<nav className="detail-tabs" aria-label="Span detail sections">
-				{(["overview", "attributes", "events", "links"] as const).map((name) => (
+		<section className="correlated-logs" aria-label={label} ref={container}>
+			<div style={{ height: virtual.totalHeight, paddingTop: virtual.offset }}>
+				{logs.slice(virtual.start, virtual.end).map((log) => (
 					<button
 						type="button"
-						aria-pressed={tab === name}
-						className={tab === name ? "active" : undefined}
-						key={name}
-						onClick={() => setTab(name)}
+						key={log.id}
+						className="correlated-log"
+						style={{ height }}
+						aria-pressed={selected === log.id}
+						title={log.bodyPreview}
+						onClick={() => onAction({ type: "log-selected", log })}
 					>
-						{titleCase(name)}{" "}
-						{name === "events"
-							? `(${span.events.length})`
-							: name === "links"
-								? `(${span.links.length})`
-								: ""}
+						<Timestamp ns={timestamp(log)} />
+						<Severity log={log} />
+						<span className="log-preview">{log.bodyPreview || "Empty log body"}</span>
+						<ServiceName service={log.service} />
 					</button>
 				))}
-			</nav>
-			<div className="tab-panel">
-				{tab === "overview" ? (
-					<SpanOverview span={span} logs={logs} onOpenLog={onOpenLog} onAction={onAction} />
-				) : null}
-				{tab === "attributes" ? (
-					<>
-						<AttributeTable
-							title="Span attributes"
-							attributes={span.attributes}
-							onFilter={onFilterAttribute}
-							filterableKeys={filterableAttributeKeys}
-						/>
-						<AttributeTable title="Resource attributes" attributes={span.resource.attributes} />
-						<AttributeTable title="Scope attributes" attributes={span.scope.attributes ?? {}} />
-					</>
-				) : null}
-				{tab === "events" ? <EventList span={span} /> : null}
-				{tab === "links" ? <LinkList span={span} /> : null}
 			</div>
 		</section>
 	);
 }
 
-function SpanOverview({
+export function SpanInspector({
 	span,
 	logs,
-	onOpenLog,
+	onNotice,
 	onAction,
-}: {
-	readonly span: SpanDetail;
-	readonly logs: ReadonlyArray<LogSummary>;
-	readonly onOpenLog: (log: LogSummary) => void;
-	readonly onAction: (action: WorkspaceAction) => void;
-}) {
+}: Actions & { span: SpanDetail; logs: readonly LogSummary[] }) {
+	const status = formatSpanStatus(span);
+	const duration = span.endTimeNs === undefined ? undefined : span.endTimeNs - span.startTimeNs;
 	return (
-		<>
-			<div className="definition-grid">
-				<Definition
-					label="Status"
-					value={`${spanStatus(span)}${span.status.message === undefined ? "" : ` · ${span.status.message}`}`}
-				/>
-				<Definition
-					label="Duration"
-					value={formatNanoseconds(
-						span.endTimeNs === undefined ? undefined : span.endTimeNs - span.startTimeNs,
-					)}
-				/>
-				<Definition label="Service" value={formatService(span.service)} />
-				<Definition label="Kind" value={spanKind(span.kind)} />
-				<Definition label="Started" value={formatTimestamp(span.startTimeNs)} />
-				<Definition label="Parent" value={span.parentSpanId ?? "root"} mono />
-				<Definition label="Trace state" value={span.traceState ?? "None"} mono />
-				<Definition label="Flags" value={String(span.flags ?? 0)} />
-				<Definition
-					label="Scope"
-					value={`${span.scope.name || "unnamed"}${span.scope.version === undefined ? "" : ` ${span.scope.version}`}`}
-				/>
-				<Definition label="Dropped span attributes" value={String(span.droppedAttributesCount ?? 0)} />
-				<Definition label="Dropped events" value={String(span.droppedEventsCount ?? 0)} />
-				<Definition label="Dropped links" value={String(span.droppedLinksCount ?? 0)} />
-				<Definition
-					label="Dropped resource attributes"
-					value={String(span.resource.droppedAttributesCount ?? 0)}
-				/>
-				<Definition label="Dropped scope attributes" value={String(span.scope.droppedAttributesCount ?? 0)} />
-				<Definition label="Warnings" value={span.warnings.length === 0 ? "None" : span.warnings.join(", ")} />
-			</div>
-			<div className="inline-actions">
-				<button type="button" onClick={() => onAction({ type: "span-logs-opened" })}>
-					<LogsIcon />
-					Open correlated span logs
-				</button>
-			</div>
-			<CorrelatedLogList logs={logs} onOpenLog={onOpenLog} label="Selected-span-correlated logs" />
-		</>
-	);
-}
-
-function CorrelatedLogList({
-	logs,
-	onOpenLog,
-	label,
-}: {
-	readonly logs: ReadonlyArray<LogSummary>;
-	readonly onOpenLog: (log: LogSummary) => void;
-	readonly label: string;
-}) {
-	const container = useRef<HTMLDivElement>(null);
-	const rowHeight = 54;
-	const virtual = useVirtualWindow(container, logs.length, rowHeight, 6);
-	return (
-		<section className="correlated-log-scroll" ref={container} aria-label={label}>
-			<div className="correlated-log-window" style={{ height: virtual.totalHeight }}>
-				<div style={{ transform: `translateY(${virtual.offset}px)` }}>
-					{logs.slice(virtual.start, virtual.end).map((log) => (
-						<div className="correlated-log-row" key={log.id} style={{ height: rowHeight }}>
-							<button type="button" className="correlated-log" onClick={() => onOpenLog(log)}>
-								<time>{formatTimestamp(log.timestampNs ?? log.observedTimeNs)}</time>
-								<strong>{formatSeverity(log.severityNumber, log.severityText)}</strong>
-								<span>{log.bodyPreview}</span>
-							</button>
-						</div>
-					))}
+		<article className="inspector" aria-label="Span details">
+			<header className="section-heading">
+				<Layers />
+				<h2>Span details</h2>
+				<CopyId kind="span" value={span.spanId} onNotice={onNotice} />
+			</header>
+			<div className="record-summary">
+				<h3>{span.name}</h3>
+				<div className="record-meta">
+					<span className={`badge ${status.toLowerCase()}`}>{status}</span>
+					{formatNanoseconds(duration)}
+					<Timestamp ns={span.startTimeNs} />
 				</div>
+				{span.status.message && (
+					<p className={status === "Error" ? "error" : undefined}>{span.status.message}</p>
+				)}
+				<ServiceName service={span.service} full />
+				{span.warnings.map((warning) => (
+					<p key={warning} className="warning">
+						{warning}
+					</p>
+				))}
 			</div>
-		</section>
+			<section className="span-logs">
+				<button
+					type="button"
+					className="text-button"
+					aria-label="Open correlated logs for selected span"
+					onClick={() => onAction({ type: "span-logs-opened" })}
+				>
+					Span logs ({span.logCount}) <ArrowUpRight />
+				</button>
+				{logs.length > 0 && (
+					<CorrelatedLogs label="Selected-span-correlated logs" logs={logs} onAction={onAction} />
+				)}
+				{logs.length < span.logCount && (
+					<p className="empty-note">
+						Showing {logs.length} of {span.logCount} records. Open span logs for more.
+					</p>
+				)}
+			</section>
+			<RecordSections record={span} onAction={onAction} />
+		</article>
 	);
 }
 
 export function LogDetailView({
 	log,
+	onNotice,
 	onAction,
 	onClose,
-	onOpenTrace,
-	onNotice,
-}: {
-	readonly log: LogDetail;
-	readonly onAction: (action: WorkspaceAction) => void;
-	readonly onClose: () => void;
-	readonly onOpenTrace: () => void;
-	readonly onNotice: (message: string) => void;
-}) {
-	const promoteAttribute = (key: string, value: string) =>
-		onAction({ type: "attribute-filter-promoted", signal: "logs", key, value });
+	results,
+	inTrace,
+}: Actions & { log: LogDetail; onClose: () => void; results: readonly LogSummary[]; inTrace: boolean }) {
+	const related = log.traceId ? results.filter((r) => r.traceId === log.traceId && r.id !== log.id) : [];
 	return (
-		<article className="bottom-detail log-detail" id="log-detail" aria-labelledby="log-detail-title">
-			<div className="section-heading">
-				<h2 id="log-detail-title">
-					{formatSeverity(log.severityNumber, log.severityText)} · {log.bodyPreview || "Empty log body"}
-				</h2>
-				<div className="heading-actions">
+		<article className="inspector log-detail" aria-label="Log record">
+			<header className="section-heading">
+				<FileText />
+				<h2>Log record</h2>
+				<CopyId kind="log" value={log.id} onNotice={onNotice} />
+				<button type="button" className="icon-button" aria-label="Close log" onClick={onClose}>
+					<X />
+				</button>
+			</header>
+			<div className="record-summary">
+				<div className="record-meta">
+					<Severity log={log} />
+					<Timestamp ns={timestamp(log)} />
+				</div>
+				<h3 className="log-title">{log.bodyPreview || "Empty log body"}</h3>
+				<ServiceName service={log.service} full />
+				{log.traceId && (
 					<button
 						type="button"
-						className="copy-id"
-						onClick={() => void copyText(log.id, onNotice)}
-						title="Copy log ID"
+						className="action"
+						aria-label={log.spanId ? "Open complete trace and focus span" : "Open complete trace"}
+						onClick={() => {
+							if (inTrace && log.traceId && log.spanId)
+								onAction({ type: "span-selected", traceId: log.traceId, spanId: log.spanId });
+							else if (inTrace) onClose();
+							else onAction({ type: "correlated-trace-opened", log });
+						}}
 					>
-						<code>{log.id}</code>
-						<CopyIcon />
+						{log.spanId ? "View span in trace" : "View trace"}
+						<ArrowUpRight />
 					</button>
-					<button type="button" className="quiet" onClick={onClose}>
-						<CloseIcon />
-						Close
-					</button>
-				</div>
+				)}
 			</div>
-			<div className="log-body">
-				<p className="eyebrow">COMPLETE BODY</p>
-				<pre>{formatAnyValue(log.body)}</pre>
-			</div>
-			<div className="definition-grid">
-				<Definition label="Timestamp" value={formatTimestamp(log.timestampNs)} />
-				<Definition label="Observed" value={formatTimestamp(log.observedTimeNs)} />
-				<Definition label="Service" value={formatService(log.service)} />
-				<Definition label="Severity number" value={log.severityNumber?.toString() ?? "Unspecified"} />
-				<Definition label="Trace" value={log.traceId ?? "Uncorrelated"} mono />
-				<Definition label="Span" value={log.spanId ?? "None"} mono />
-				<Definition label="Trace flags" value={String(log.traceFlags ?? 0)} />
-				<Definition
-					label="Scope"
-					value={`${log.scope.name || "unnamed"}${log.scope.version === undefined ? "" : ` ${log.scope.version}`}`}
-				/>
-				<Definition label="Event name" value={log.eventName ?? "None"} />
-				<Definition label="Preview truncated" value={log.truncated ? "Yes" : "No"} />
-				<Definition label="Dropped log attributes" value={String(log.droppedAttributesCount ?? 0)} />
-				<Definition
-					label="Dropped resource attributes"
-					value={String(log.resource.droppedAttributesCount ?? 0)}
-				/>
-				<Definition label="Dropped scope attributes" value={String(log.scope.droppedAttributesCount ?? 0)} />
-			</div>
-			{log.traceId !== undefined ? (
-				<div className="inline-actions">
-					<button type="button" onClick={onOpenTrace}>
-						Open complete trace{log.spanId === undefined ? "" : " and focus span"}
-					</button>
-				</div>
-			) : null}
-			<AttributeTable
-				title="Log attributes"
-				attributes={log.attributes}
-				onFilter={promoteAttribute}
-				filterableKeys={new Set(log.filterableAttributeKeys ?? [])}
-			/>
-			<AttributeTable title="Resource attributes" attributes={log.resource.attributes} />
-			<AttributeTable title="Scope attributes" attributes={log.scope.attributes ?? {}} />
+			{(log.truncated || log.body.type !== "string" || log.bodyPreview !== log.body.value) && (
+				<section className="log-body">
+					<h3>Complete body</h3>
+					<pre>{formatAnyValue(log.body)}</pre>
+				</section>
+			)}
+			<RecordSections record={log} onAction={onAction} />
+			{inTrace && (
+				<button type="button" className="text-button" onClick={onClose}>
+					Back to span
+				</button>
+			)}
+			{related.length > 0 && (
+				<section className="related-logs">
+					<h3>Same trace in these results</h3>
+					<CorrelatedLogs logs={related} onAction={onAction} label="Logs with the same trace ID" />
+				</section>
+			)}
 		</article>
 	);
 }
 
-function AttributeTable({
-	title,
-	attributes,
-	onFilter,
-	filterableKeys,
-}: {
-	readonly title: string;
-	readonly attributes: TelemetryAttributes;
-	readonly onFilter?: ((key: string, value: string) => void) | undefined;
-	readonly filterableKeys?: ReadonlySet<string> | undefined;
-}) {
-	const entries = Object.entries(attributes).sort(([left], [right]) => left.localeCompare(right));
+type RecordData = SpanDetail | LogDetail;
+function RecordSections({ record, onAction }: { record: RecordData; onAction: Actions["onAction"] }) {
+	const [section, setSection] = useState("Attributes");
+	const log = "id" in record;
+	const sections = log ? ["Attributes", "Details"] : ["Attributes", "Events", "Links", "Details"];
+	const counts: Record<string, number> = log ? {} : { Events: record.events.length, Links: record.links.length };
 	return (
-		<section className="attribute-section">
-			<h3>{title}</h3>
-			{entries.length === 0 ? (
-				<p className="muted">No attributes.</p>
-			) : (
-				<dl className="attribute-list">
-					{entries.map(([key, value]) => {
-						const filterValue = scalarFilterValue(value);
-						return (
-							<div key={key}>
-								<dt>
-									<code>{key}</code>
-									<span className="value-type">{value.type}</span>
-								</dt>
-								<dd>
-									<span>{renderValue(value)}</span>
-									{onFilter !== undefined && filterValue !== undefined && filterableKeys?.has(key) ? (
-										<button
-											type="button"
-											className="attribute-filter"
-											onClick={() => onFilter(key, filterValue)}
-											aria-label={`Filter ${title.toLocaleLowerCase().includes("log") ? "logs" : "traces"} by ${key} equals ${filterValue}`}
-										>
-											Filter
-										</button>
-									) : null}
-								</dd>
-							</div>
-						);
-					})}
-				</dl>
+		<>
+			<nav className="record-sections" aria-label={log ? "Log sections" : "Span sections"}>
+				{sections.map((name) => (
+					<button type="button" aria-pressed={section === name} onClick={() => setSection(name)} key={name}>
+						{name}
+						{counts[name] !== undefined && ` (${counts[name]})`}
+					</button>
+				))}
+			</nav>
+			{section === "Attributes" && (
+				<>
+					<Attributes
+						name={log ? "Log attributes" : "Span attributes"}
+						attributes={record.attributes}
+						filterable={record.filterableAttributeKeys}
+						onFilter={(key, value) =>
+							onAction({ type: "attribute-filter-promoted", signal: log ? "logs" : "traces", key, value })
+						}
+					/>
+					<AttributeGroup name="Resource attributes" attributes={record.resource.attributes} />
+					<AttributeGroup name="Scope attributes" attributes={record.scope.attributes ?? {}} />
+				</>
 			)}
-		</section>
-	);
-}
-
-function EventList({ span }: { readonly span: SpanDetail }) {
-	return (
-		<div className="record-list">
-			{span.events.length === 0 ? (
-				<p className="muted">No span events.</p>
-			) : (
-				span.events.map((event) => (
-					<article key={`${event.timeNs}-${event.name}`}>
-						<header>
-							<strong>{event.name}</strong>
-							<time>
+			{section === "Details" && <Metadata record={record} />}
+			{!log &&
+				section === "Events" &&
+				(record.events.length === 0 ? (
+					<p className="empty-note">No span events.</p>
+				) : (
+					record.events.map((event) => (
+						<section className="record-item" key={`${event.timeNs}-${event.name}`}>
+							<h3>{event.name}</h3>
+							<p>
 								{formatTimestamp(event.timeNs)} · dropped attributes {event.droppedAttributesCount ?? 0}
-							</time>
-						</header>
-						<AttributeTable title="Event attributes" attributes={event.attributes} />
-					</article>
-				))
-			)}
-		</div>
-	);
-}
-
-function LinkList({ span }: { readonly span: SpanDetail }) {
-	return (
-		<div className="record-list">
-			{span.links.length === 0 ? (
-				<p className="muted">No span links.</p>
-			) : (
-				span.links.map((link) => (
-					<article key={`${link.traceId}-${link.spanId}`}>
-						<header>
-							<strong>Linked span</strong>
+							</p>
+							<Attributes name="Event attributes" attributes={event.attributes} />
+						</section>
+					))
+				))}
+			{!log &&
+				section === "Links" &&
+				(record.links.length === 0 ? (
+					<p className="empty-note">No span links.</p>
+				) : (
+					record.links.map((link) => (
+						<section className="record-item" key={`${link.traceId}-${link.spanId}`}>
+							<h3>Linked span</h3>
 							<code>
 								{link.traceId} / {link.spanId}
 							</code>
-							<span>
+							<p>
 								Trace state {link.traceState ?? "none"} · flags {link.flags ?? 0} · dropped attributes{" "}
 								{link.droppedAttributesCount ?? 0}
-							</span>
-						</header>
-						<AttributeTable title="Link attributes" attributes={link.attributes} />
-					</article>
-				))
-			)}
-		</div>
+							</p>
+							<Attributes name="Link attributes" attributes={link.attributes} />
+						</section>
+					))
+				))}
+		</>
 	);
 }
 
-const Definition = ({
-	label,
-	value,
-	mono = false,
-}: {
-	readonly label: string;
-	readonly value: string;
-	readonly mono?: boolean;
-}) => (
-	<div>
-		<dt>{label}</dt>
-		<dd className={mono ? "mono" : undefined}>{value}</dd>
-	</div>
-);
-const SummaryMetric = ({
-	label,
-	value,
-	alert = false,
-}: {
-	readonly label: string;
-	readonly value: string;
-	readonly alert?: boolean;
-}) => (
-	<div>
-		<span>{label}</span>
-		<strong className={alert ? "alert" : undefined}>{value}</strong>
-	</div>
-);
-const ratio = (part: bigint, whole: bigint): number =>
-	Number((part * 1_000_000n) / (whole === 0n ? 1n : whole)) / 1_000_000;
-const spanStatus = formatSpanStatus;
-const spanKind = (kind: SpanDetail["kind"]): string =>
-	["Unspecified", "Internal", "Server", "Client", "Producer", "Consumer"][kind] ?? "Unspecified";
-const titleCase = (value: string): string => `${value.slice(0, 1).toLocaleUpperCase()}${value.slice(1)}`;
-const renderValue = (value: OtlpAnyValue): string => formatAnyValue(value);
-const scalarFilterValue = (value: OtlpAnyValue): string | undefined => {
+function Metadata({ record }: { record: RecordData }) {
+	const fields = {
+		"Trace ID": record.traceId ?? "Uncorrelated",
+		"Span ID": record.spanId ?? "None",
+		...("id" in record
+			? {
+					Timestamp: formatTimestamp(record.timestampNs),
+					Observed: formatTimestamp(record.observedTimeNs),
+					"Severity number": record.severityNumber ?? "Unspecified",
+					"Trace flags": record.traceFlags ?? 0,
+					"Event name": record.eventName ?? "None",
+					"Preview truncated": record.truncated ? "Yes" : "No",
+					"Dropped log attributes": record.droppedAttributesCount ?? 0,
+				}
+			: {
+					Parent: record.parentSpanId ?? "Root",
+					Kind:
+						["Unspecified", "Internal", "Server", "Client", "Producer", "Consumer"][record.kind] ??
+						"Unspecified",
+					Started: formatTimestamp(record.startTimeNs),
+					Ended: record.endTimeNs === undefined ? "Running" : formatTimestamp(record.endTimeNs),
+					"Trace state": record.traceState ?? "None",
+					Flags: record.flags ?? 0,
+					"Dropped span attributes": record.droppedAttributesCount ?? 0,
+					"Dropped events": record.droppedEventsCount ?? 0,
+					"Dropped links": record.droppedLinksCount ?? 0,
+				}),
+		Scope: record.scope.name || "Unnamed",
+		Version: record.scope.version ?? "None",
+		"Dropped resource attributes": record.resource.droppedAttributesCount ?? 0,
+		"Dropped scope attributes": record.scope.droppedAttributesCount ?? 0,
+	};
+	return (
+		<dl className="fields">
+			{Object.entries(fields).map(([name, value]) => (
+				<div key={name}>
+					<dt>{name}</dt>
+					<dd>{value}</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+function AttributeGroup({ name, attributes }: { name: string; attributes: TelemetryAttributes }) {
+	return (
+		<details className="attribute-group">
+			<summary>
+				{name}
+				<small>{Object.keys(attributes).length}</small>
+			</summary>
+			<Attributes name={name} attributes={attributes} />
+		</details>
+	);
+}
+
+function scalar(value: OtlpAnyValue) {
 	switch (value.type) {
 		case "string":
-		case "boolean":
 		case "integer":
+		case "boolean":
 		case "double":
 			return String(value.value);
 		default:
 			return undefined;
 	}
-};
-const copyText = async (value: string, notice: (message: string) => void): Promise<void> => {
-	try {
-		await navigator.clipboard.writeText(value);
-		notice(`Copied ${value}`);
-	} catch {
-		notice(`Copy unavailable. Identifier: ${value}`);
-	}
-};
+}
+
+function Attributes({
+	name,
+	attributes,
+	filterable,
+	onFilter,
+}: {
+	name: string;
+	attributes: TelemetryAttributes;
+	filterable?: readonly string[];
+	onFilter?: (key: string, value: string) => void;
+}) {
+	const entries = Object.entries(attributes).sort(([a], [b]) => a.localeCompare(b));
+	if (!entries.length) return <p className="empty-note">No attributes.</p>;
+	return (
+		<dl className="fields" aria-label={name}>
+			{entries.map(([key, value]) => {
+				const filter = scalar(value);
+				return (
+					<div key={key}>
+						<dt>
+							<code>{key}</code>
+							<small>{value.type}</small>
+						</dt>
+						<dd>
+							<span>{formatAnyValue(value)}</span>
+							{filter !== undefined && filterable?.includes(key) && onFilter && (
+								<button
+									className="attribute-filter"
+									type="button"
+									aria-label={`Filter ${name === "Log attributes" ? "logs" : "traces"} by ${key} equals ${filter}`}
+									onClick={() => onFilter(key, filter)}
+								>
+									Filter
+								</button>
+							)}
+						</dd>
+					</div>
+				);
+			})}
+		</dl>
+	);
+}

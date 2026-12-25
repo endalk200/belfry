@@ -21,10 +21,16 @@ The React/Vite interface provides:
 - text, status, severity, duration, trace/span ID, and scalar-attribute filters;
 - bounded trace waterfalls plus complete selected span and log detail;
 - a collapsible, zoomable, virtualized waterfall for large traces;
-- span Attributes, Events, Links, Resource, and Scope tabs;
+- **Attributes**, **Events**, **Links**, and **Details** for the selected span,
+  with expandable **Resource attributes** and **Scope attributes** under **Attributes**;
 - trace-to-log, span-to-log, and log-to-trace navigation;
 - pause, manual refresh, responsive layouts, and keyboard shortcuts;
 - URL serialization for filters, range, sort, selection, and pause state.
+
+On wide screens, the results, trace waterfall, and inspector sit side by side.
+Opening a correlated log replaces the span in the inspector and keeps the
+waterfall in view. Narrow screens use **Trace** and **Span details** controls
+to switch between panels. The browser remembers the theme and result pane width.
 
 Only visible waterfall/list windows plus overscan are rendered. Trace detail is
 also capped by the configured query-result ceiling (at most 500 spans) and shows

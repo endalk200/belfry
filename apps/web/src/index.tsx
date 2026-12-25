@@ -2,7 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { TelemetryWorkbench } from "./workbench.js";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./styles.css";
+import "./results.css";
+import "./trace.css";
+import "./inspector.css";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("Belfry web root is missing");

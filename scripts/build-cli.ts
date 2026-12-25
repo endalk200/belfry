@@ -58,6 +58,7 @@ await cp(join(repoRoot, "apps", "web", "dist"), join(distDirectory, "web"), { re
 await rm(join(distDirectory, "web", ".sbom-modules.json"), { force: true });
 
 const licenseDirectory = join(distDirectory, "licenses");
+const webModules = join(repoRoot, "apps", "web", "node_modules");
 await mkdir(licenseDirectory, { recursive: true });
 const thirdPartyLicenses = [
 	["Effect-MIT.txt", join(repoRoot, "packages", "daemon", "node_modules", "effect", "LICENSE")],
@@ -67,7 +68,10 @@ const thirdPartyLicenses = [
 	],
 	["OpenTelemetry-Apache-2.0.txt", join(repoRoot, "node_modules", "@opentelemetry", "api", "LICENSE")],
 	["ProtobufJS-BSD-3-Clause.txt", join(repoRoot, "packages", "otlp-proto", "node_modules", "protobufjs", "LICENSE")],
-	["React-MIT.txt", join(repoRoot, "apps", "web", "node_modules", "react", "LICENSE")],
+	["React-MIT.txt", join(webModules, "react", "LICENSE")],
+	["Geist-OFL-1.1.txt", join(webModules, "@fontsource-variable", "geist", "LICENSE")],
+	["Geist-Mono-OFL-1.1.txt", join(webModules, "@fontsource-variable", "geist-mono", "LICENSE")],
+	["Lucide-ISC-MIT.txt", join(webModules, "lucide-react", "LICENSE")],
 	["toml-MIT.txt", join(repoRoot, "packages", "config", "node_modules", "toml", "LICENSE")],
 ] as const;
 for (const [name, source] of thirdPartyLicenses) await cp(source, join(licenseDirectory, name));
