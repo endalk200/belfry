@@ -56,12 +56,21 @@ export const openWriterTransport = (
 			}
 		};
 		const onError = (event: ErrorEvent) => notifyUnavailable(event.error ?? event.message);
+		// Bun silently drops messages posted to a worker that has stopped but not yet emitted "close", and
+		// newer Bun versions keep dropping them afterwards. Settle those calls here, not at the timeout.
+		let exited = false;
+		const onClose = () => {
+			exited = true;
+			notifyUnavailable(new Error("The telemetry writer worker exited."));
+		};
 		worker.addEventListener("message", onMessage);
 		worker.addEventListener("error", onError);
+		worker.addEventListener("close", onClose);
 		yield* Effect.addFinalizer(() =>
 			Effect.sync(() => {
 				worker.removeEventListener("message", onMessage);
 				worker.removeEventListener("error", onError);
+				worker.removeEventListener("close", onClose);
 				failPending(new Error("The telemetry writer transport closed."));
 			}),
 		);
@@ -70,6 +79,10 @@ export const openWriterTransport = (
 			return yield* Effect.tryPromise({
 				try: () =>
 					new Promise<WriterResponse>((resolve, reject) => {
+						if (exited) {
+							reject(new Error("The telemetry writer worker has exited."));
+							return;
+						}
 						const timeout = setTimeout(() => {
 							pending.delete(request.id);
 							reject(new Error("Writer worker response timed out"));

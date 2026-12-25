@@ -37,6 +37,18 @@ describe("Ingestion Admission", () => {
 			unpersistedRejectedRequests: "1",
 			droppedDiagnostics: "1",
 		});
+		// Well under the harness's 3 second writer timeout: the worker's exit itself must settle every call.
+		const exitedWorker = result.exitedWorker as Record<string, { failureTag: string; durationMs: number }>;
+		assert.strictEqual(exitedWorker.unansweredSubmit?.failureTag, "IngestionUnavailable");
+		assert.isBelow(Number(exitedWorker.unansweredSubmit?.durationMs), 1_500);
+		assert.strictEqual(exitedWorker.lateSubmit?.failureTag, "IngestionUnavailable");
+		assert.isBelow(Number(exitedWorker.lateSubmit?.durationMs), 1_500);
+		assert.isBelow(Number(result.exitedShutdownMs), 1_500);
+		assert.deepStrictEqual(result.idleExitSnapshot, {
+			accepting: false,
+			writerFailure:
+				"The telemetry writer became unavailable; restart the Belfry Daemon after checking storage and retention diagnostics.",
+		});
 	});
 });
 
