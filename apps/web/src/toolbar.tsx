@@ -1,14 +1,12 @@
 import type { LogSearchQuery, ServiceSummary, TraceSearchQuery } from "@belfry/query-api";
 import { type ServiceIdentity, serviceIdentityKey } from "@belfry/telemetry";
-import { formatService, type WorkspaceSignal, type WorkspaceState } from "@belfry/workspace";
+import { formatService, type WorkspacePhase, type WorkspaceSignal, type WorkspaceState } from "@belfry/workspace";
 import { FileText, GanttChart, Moon, Sun } from "lucide-react";
 import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { AdvancedFilters, countAdvancedFilters, formatMilliseconds } from "./advanced-filters.js";
 import { BelfryMark, ChevronDownIcon, CloseIcon, PauseIcon, PlayIcon, RefreshIcon, SearchIcon } from "./icons.js";
 import { serviceColor } from "./palette.js";
-
-export type WorkbenchPhase = "loading" | "ready" | "stale" | "invalid" | "reconnecting" | "unavailable";
 
 function ThemeToggle() {
 	const [light, setLight] = useState(() => {
@@ -44,7 +42,7 @@ function ThemeToggle() {
 export type WorkspaceToolbarProps = {
 	readonly workspace: WorkspaceState;
 	readonly services: ReadonlyArray<ServiceSummary>;
-	readonly phase: WorkbenchPhase;
+	readonly phase: WorkspacePhase;
 	readonly maxRangeMinutes: number;
 	readonly onSignal: (signal: WorkspaceSignal) => void;
 	readonly onSearch: (value: string | undefined) => void;

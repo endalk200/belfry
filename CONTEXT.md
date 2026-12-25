@@ -22,6 +22,11 @@ spans, and logs, and follows correlations between them. Belfry presents the same
 Workspace behavior through its browser interface.
 _Avoid_: Dashboard, screen, page
 
+**Workspace Session**:
+One running Telemetry Workspace: the developer's current filters and selections
+together with the telemetry loaded for them. Each open browser tab has its own.
+_Avoid_: Controller, workspace store, connection
+
 **Daemon**:
 The single machine-wide Belfry process that receives telemetry and serves every
 Telemetry Workspace. It continues running independently of any open interface.

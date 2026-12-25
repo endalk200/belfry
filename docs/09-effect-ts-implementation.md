@@ -40,7 +40,7 @@ renderer consumes the shared Workspace state and data-source interfaces.
 
 ## Pure domain seams
 
-Telemetry schemas, Service identity, Workspace transitions, URL encoding,
+Telemetry schemas, Service identity, Workspace transitions and sessions, URL encoding,
 cursor signing/fingerprinting, trace structure analysis, and virtual-window
 calculation are independently testable. Renderer and transport adapters depend
 on those seams rather than duplicating behavior.
