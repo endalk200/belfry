@@ -55,6 +55,7 @@ type WorkerState = {
 	readonly pending: Map<string, PendingCall>;
 	readonly onMessage: (event: MessageEvent<unknown>) => void;
 	readonly onError: (event: ErrorEvent) => void;
+	readonly onClose: () => void;
 	disposed: boolean;
 };
 
@@ -161,6 +162,7 @@ const makeQueryTransport = (options: QueryReaderOptions) => {
 		states.delete(state);
 		state.worker.removeEventListener("message", state.onMessage);
 		state.worker.removeEventListener("error", state.onError);
+		state.worker.removeEventListener("close", state.onClose);
 		for (const waiter of state.pending.values()) waiter.reject(cause);
 		state.pending.clear();
 		state.worker.terminate();
@@ -180,9 +182,13 @@ const makeQueryTransport = (options: QueryReaderOptions) => {
 			}
 		};
 		const onError = (event: ErrorEvent) => dispose(state, event.error ?? event.message);
-		Object.assign(state, { worker, pending, onMessage, onError, disposed: false });
+		// A worker can exit without an "error" event. Settle its calls here instead of reporting a slow query at
+		// the deadline; the next call starts a new worker.
+		const onClose = () => dispose(state, new Error("The Query worker exited."));
+		Object.assign(state, { worker, pending, onMessage, onError, onClose, disposed: false });
 		worker.addEventListener("message", onMessage);
 		worker.addEventListener("error", onError);
+		worker.addEventListener("close", onClose);
 		states.add(state);
 		return state;
 	};

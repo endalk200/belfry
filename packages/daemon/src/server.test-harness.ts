@@ -152,6 +152,28 @@ const slowQueryConfiguration: BelfryConfiguration = {
 		cursorSecretPath: join(slowQueryStateDirectory, "cursor.key"),
 	},
 };
+const exitingQueryStateDirectory = mkdtempSync(join(tmpdir(), "belfry-daemon-exiting-query-"));
+const exitingQueryPort = await availablePort();
+const exitingQueryConfiguration: BelfryConfiguration = {
+	...defaultBelfryConfiguration,
+	daemon: {
+		...defaultBelfryConfiguration.daemon,
+		host: "127.0.0.1",
+		port: exitingQueryPort,
+		stateDirectory: exitingQueryStateDirectory,
+		registryPath: join(exitingQueryStateDirectory, "daemon.json"),
+		lockPath: join(exitingQueryStateDirectory, "daemon.lock"),
+	},
+	storage: {
+		...defaultBelfryConfiguration.storage,
+		databasePath: join(exitingQueryStateDirectory, "telemetry.db"),
+	},
+	query: {
+		...defaultBelfryConfiguration.query,
+		timeoutMs: 5_000,
+		cursorSecretPath: join(exitingQueryStateDirectory, "cursor.key"),
+	},
+};
 
 const result = await Effect.runPromise(
 	Effect.scoped(
@@ -474,6 +496,30 @@ const result = await Effect.runPromise(
 			const restartedQueryBody = (yield* Effect.promise(() => restartedQuery.json())) as {
 				items: ReadonlyArray<unknown>;
 			};
+			const exitingQueryDaemon = yield* startTimedDaemon("exiting-query", {
+				configuration: exitingQueryConfiguration,
+				queryWorkerUrl: new URL("./test-support/exiting-query-worker.ts", import.meta.url),
+			});
+			const searchExitingQueryDaemon = (signal: "traces" | "logs") =>
+				Effect.promise(() =>
+					fetch(`${exitingQueryDaemon.endpoint}/api/${signal}/search`, {
+						method: "POST",
+						headers: { "content-type": "application/json" },
+						body: JSON.stringify({
+							fromNs: "1",
+							toNs: "2",
+							services: [],
+							attributes: [],
+							sort: "newest",
+							limit: 1,
+						}),
+					}),
+				);
+			const exitedQueryStartedAt = performance.now();
+			const exitedQuery = yield* searchExitingQueryDaemon("traces");
+			const exitedQueryDurationMs = performance.now() - exitedQueryStartedAt;
+			const exitedQueryBody = (yield* Effect.promise(() => exitedQuery.json())) as { code: string };
+			const queryAfterExit = yield* searchExitingQueryDaemon("logs");
 
 			return {
 				host: daemon.host,
@@ -564,6 +610,10 @@ const result = await Effect.runPromise(
 				responsiveHealthDurationMs,
 				restartedQueryStatus: restartedQuery.status,
 				restartedQueryCount: restartedQueryBody.items.length,
+				exitedQueryStatus: exitedQuery.status,
+				exitedQueryCode: exitedQueryBody.code,
+				exitedQueryDurationMs,
+				queryAfterExitStatus: queryAfterExit.status,
 			};
 		}),
 	),
@@ -574,6 +624,7 @@ const result = await Effect.runPromise(
 		localhostStateDirectory,
 		failedWriterStateDirectory,
 		slowQueryStateDirectory,
+		exitingQueryStateDirectory,
 	]) {
 		rmSync(directory, { recursive: true, force: true });
 	}
