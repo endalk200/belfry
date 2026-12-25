@@ -42,3 +42,6 @@ yarn-error.log*
 /apps/cli/.skopeo
 
 .workflows
+
+# Evidence from docs/agents/verification
+/.verification

@@ -28,3 +28,7 @@ Canonical triage and Wayfinder role names are used unchanged. See `docs/agents/t
 ### Domain docs
 
 This repository uses a single-context domain layout. See `docs/agents/domain.md`.
+
+### Verification
+
+Before calling a user-facing change done, reproducing a bug in the running app, or confirming a review finding live, follow `docs/agents/verification/README.md`.
