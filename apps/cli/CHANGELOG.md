@@ -1,5 +1,11 @@
 # @belfry/cli
 
+## 0.1.6
+
+### Patch Changes
+
+- 6977222: Keep the trace waterfall in view while you inspect spans and correlated logs. The browser Workspace adds light and dark themes, Service highlighting, and a compact layout for narrow screens.
+
 ## 0.1.5
 
 ### Patch Changes
