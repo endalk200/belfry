@@ -121,6 +121,18 @@ bun run release:verify
 bun run release:smoke
 ```
 
+To work on the Workspace with realistic data, fill the running Daemon with demo
+traces and logs, then open the web app with hot reload against it:
+
+```sh
+bun run seed          # last 24 hours; add --days 4 for more history
+bun run seed --live   # also keep sending new traffic until Ctrl+C
+bun run dev:web
+```
+
+Seeding only adds telemetry, nearly all under the `demo-shop` namespace, and skips anything
+it already sent. The data ages out through normal retention.
+
 Start with the [documentation index](docs/00-index.md),
 [operations and security guide](docs/11-operations-security.md), or
 [release guide](docs/how-tos/release-pipeline.md). The package includes the MIT
