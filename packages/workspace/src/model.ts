@@ -3,37 +3,30 @@ import type { LogSummary, ServiceIdentity, SpanDetail, SpanStructuralWarning } f
 
 export type WorkspaceSignal = "traces" | "logs";
 
-export type WorkspaceLocation = {
-	readonly signal: WorkspaceSignal;
-	readonly selectedTraceId?: string;
-	readonly selectedSpanId?: string;
-	readonly selectedLogId?: string;
-};
-
-export type WorkspaceHistoryEntry = WorkspaceLocation & {
-	readonly serviceFilter: ReadonlyArray<ServiceIdentity>;
-	readonly traceQuery: TraceSearchQuery;
-	readonly logQuery: LogSearchQuery;
-	readonly selectedLogContext?: Pick<LogSummary, "id" | "traceId" | "spanId"> | undefined;
-	readonly collapsedSpanIds: ReadonlyArray<string>;
-	readonly logCorrelation?: LogCorrelation | undefined;
-};
-
 export type LogCorrelation = {
 	readonly traceId: string;
 	readonly spanId?: string | undefined;
 };
 
-export type WorkspaceState = WorkspaceLocation & {
+export type WorkspaceState = {
+	readonly signal: WorkspaceSignal;
+	readonly selectedTraceId?: string;
+	readonly selectedSpanId?: string;
+	readonly selectedLogId?: string;
 	readonly serviceFilter: ReadonlyArray<ServiceIdentity>;
 	readonly traceQuery: TraceSearchQuery;
 	readonly logQuery: LogSearchQuery;
 	readonly selectedLogContext?: Pick<LogSummary, "id" | "traceId" | "spanId">;
-	readonly history: ReadonlyArray<WorkspaceHistoryEntry>;
 	readonly refreshPaused: boolean;
 	readonly collapsedSpanIds: ReadonlyArray<string>;
 	readonly liveRangeDurationNs?: bigint;
 	readonly logCorrelation?: LogCorrelation;
+};
+
+type LoadedTrace = {
+	readonly traceId: string;
+	readonly rootSpanId?: string | undefined;
+	readonly spans: ReadonlyArray<Pick<SpanDetail, "spanId" | "status">>;
 };
 
 export type WorkspaceAction =
@@ -53,10 +46,8 @@ export type WorkspaceAction =
 	| { readonly type: "span-logs-opened" }
 	| {
 			readonly type: "trace-detail-loaded";
-			readonly traceId: string;
-			readonly spanIds: ReadonlyArray<string>;
+			readonly trace: LoadedTrace;
 	  }
-	| { readonly type: "back" }
 	| { readonly type: "refresh-pause-toggled" }
 	| {
 			readonly type: "results-refreshed";
@@ -105,7 +96,6 @@ export const initialWorkspaceState = (
 			sort: "newest",
 			limit: Math.min(200, boundedMaxResults),
 		},
-		history: [],
 		refreshPaused: false,
 		collapsedSpanIds: [],
 		liveRangeDurationNs: rangeDurationNs,
@@ -123,29 +113,21 @@ export const advanceWorkspaceTimeRange = (state: WorkspaceState, nowNs: bigint):
 	};
 };
 
-const locationOf = (state: WorkspaceState): WorkspaceHistoryEntry => ({
-	signal: state.signal,
-	selectedTraceId: state.selectedTraceId,
-	selectedSpanId: state.selectedSpanId,
-	selectedLogId: state.selectedLogId,
-	serviceFilter: state.serviceFilter,
-	traceQuery: state.traceQuery,
-	logQuery: state.logQuery,
-	selectedLogContext: state.selectedLogContext,
-	collapsedSpanIds: state.collapsedSpanIds,
-	logCorrelation: state.logCorrelation,
-});
-
-const withHistory = (state: WorkspaceState, next: Partial<WorkspaceState>): WorkspaceState => ({
-	...state,
-	...next,
-	history: [...state.history, locationOf(state)],
-});
+// Start at the span most likely to matter: a failed one, then the root.
+const defaultSpanId = ({ rootSpanId, spans }: LoadedTrace): string | undefined =>
+	(spans.find((span) => span.status.code === 2) ?? spans.find((span) => span.spanId === rootSpanId) ?? spans[0])
+		?.spanId;
 
 export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceAction): WorkspaceState => {
 	switch (action.type) {
 		case "signal-changed":
-			return withHistory(state, { signal: action.signal, logCorrelation: undefined });
+			return {
+				...state,
+				signal: action.signal,
+				selectedLogId: undefined,
+				selectedLogContext: undefined,
+				logCorrelation: undefined,
+			};
 		case "service-filter-changed":
 			return {
 				...state,
@@ -199,26 +181,31 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 			};
 		}
 		case "trace-selected":
-			return withHistory(state, {
+			return {
+				...state,
 				signal: "traces",
 				selectedTraceId: action.traceId,
 				selectedSpanId: action.spanId,
 				selectedLogId: undefined,
 				selectedLogContext: undefined,
 				collapsedSpanIds: state.selectedTraceId === action.traceId ? state.collapsedSpanIds : [],
-			});
+			};
 		case "span-selected":
+			// The span and a correlated log share one inspector, so choosing a span closes the log.
 			return {
 				...state,
 				signal: "traces",
 				selectedTraceId: action.traceId,
 				selectedSpanId: action.spanId,
+				selectedLogId: undefined,
+				selectedLogContext: undefined,
 			};
 		case "log-selected":
-			return withHistory(state, {
+			return {
+				...state,
 				selectedLogId: action.log.id,
 				selectedLogContext: action.log,
-			});
+			};
 		case "detail-closed":
 			return action.detail === "log"
 				? { ...state, selectedLogId: undefined, selectedLogContext: undefined }
@@ -234,7 +221,8 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 			if (log?.traceId === undefined) {
 				return state;
 			}
-			return withHistory(state, {
+			return {
+				...state,
 				signal: "traces",
 				serviceFilter: [],
 				traceQuery: { ...state.traceQuery, services: [], cursor: undefined },
@@ -244,13 +232,14 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 				selectedLogContext: undefined,
 				collapsedSpanIds: state.selectedTraceId === log.traceId ? state.collapsedSpanIds : [],
 				logCorrelation: undefined,
-			});
+			};
 		}
 		case "trace-logs-opened":
 			if (state.selectedTraceId === undefined) {
 				return state;
 			}
-			return withHistory(state, {
+			return {
+				...state,
 				signal: "logs",
 				selectedLogId: undefined,
 				selectedLogContext: undefined,
@@ -268,12 +257,13 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 					cursor: undefined,
 				},
 				logCorrelation: { traceId: state.selectedTraceId },
-			});
+			};
 		case "span-logs-opened":
 			if (state.selectedTraceId === undefined || state.selectedSpanId === undefined) {
 				return state;
 			}
-			return withHistory(state, {
+			return {
+				...state,
 				signal: "logs",
 				selectedLogId: undefined,
 				selectedLogContext: undefined,
@@ -291,27 +281,17 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 					cursor: undefined,
 				},
 				logCorrelation: { traceId: state.selectedTraceId, spanId: state.selectedSpanId },
-			});
+			};
 		case "trace-detail-loaded": {
+			const { trace } = action;
 			if (
-				state.selectedTraceId !== action.traceId ||
-				state.selectedSpanId === undefined ||
-				action.spanIds.includes(state.selectedSpanId)
+				state.selectedTraceId !== trace.traceId ||
+				trace.spans.some((span) => span.spanId === state.selectedSpanId)
 			) {
 				return state;
 			}
-			return { ...state, selectedSpanId: action.spanIds[0] };
-		}
-		case "back": {
-			const previous = state.history.at(-1);
-			if (previous === undefined) {
-				return state;
-			}
-			return {
-				...state,
-				...previous,
-				history: state.history.slice(0, -1),
-			};
+			const selectedSpanId = defaultSpanId(trace);
+			return selectedSpanId === state.selectedSpanId ? state : { ...state, selectedSpanId };
 		}
 		case "refresh-pause-toggled":
 			return { ...state, refreshPaused: !state.refreshPaused };
@@ -324,7 +304,7 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 				state.selectedTraceId !== undefined &&
 				!ids.has(state.selectedTraceId)
 			) {
-				return { ...state, selectedTraceId: undefined, selectedSpanId: undefined };
+				return transitionWorkspace(state, { type: "detail-closed", detail: "trace" });
 			}
 			if (
 				!action.truncated &&
@@ -332,7 +312,7 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 				state.selectedLogId !== undefined &&
 				!ids.has(state.selectedLogId)
 			) {
-				return { ...state, selectedLogId: undefined, selectedLogContext: undefined };
+				return transitionWorkspace(state, { type: "detail-closed", detail: "log" });
 			}
 			return state;
 		}
@@ -356,9 +336,7 @@ export const transitionWorkspace = (state: WorkspaceState, action: WorkspaceActi
 					? { signal: action.signal, traceQuery: { ...state.traceQuery, attributes, cursor: undefined } }
 					: { signal: action.signal, logQuery: { ...state.logQuery, attributes, cursor: undefined } };
 			const correlation = action.signal === "logs" ? { logCorrelation: undefined } : {};
-			return action.signal === state.signal
-				? { ...state, ...next, ...correlation }
-				: withHistory(state, { ...next, ...correlation });
+			return { ...state, ...next, ...correlation };
 		}
 		case "trace-query-changed":
 			return { ...state, traceQuery: { ...state.traceQuery, ...action.query, cursor: undefined } };
@@ -484,27 +462,4 @@ export const buildTraceWaterfall = (
 	}
 
 	return rows;
-};
-
-export type ReconciledSelection = {
-	readonly selectedId?: string;
-	readonly selectedIndex: number;
-	readonly anchorIndex: number;
-};
-
-export const reconcileSelection = (
-	ids: ReadonlyArray<string>,
-	selectedId: string | undefined,
-	previousIndex: number,
-): ReconciledSelection => {
-	if (ids.length === 0) {
-		return { selectedId: undefined, selectedIndex: -1, anchorIndex: 0 };
-	}
-	const stableIndex = selectedId === undefined ? -1 : ids.indexOf(selectedId);
-	const selectedIndex = stableIndex >= 0 ? stableIndex : Math.min(Math.max(previousIndex, 0), ids.length - 1);
-	return {
-		selectedId: ids[selectedIndex],
-		selectedIndex,
-		anchorIndex: selectedIndex,
-	};
 };

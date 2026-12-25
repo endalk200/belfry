@@ -4,8 +4,10 @@
 
 - Telemetry schemas cover canonical IDs, exact nanoseconds, typed values, and
   Service identity.
-- Workspace tests cover filters, history, selection stability, correlation,
-  URL round-trips, and malformed trace waterfalls.
+- Workspace tests cover filters, selection stability, correlation, URL
+  round-trips, and malformed trace waterfalls. Workspace Session tests use
+  in-memory data source and host adapters to cover replaced requests, refresh
+  cadence, stale and unavailable states, reconnection, and navigation.
 - Query API/Daemon tests cover schema bounds, endpoint-specific signed cursors,
   multi-page Service/diagnostic results, tampering, query fingerprints, and
   OpenAPI paths.
@@ -16,7 +18,7 @@
   diagnostics, content/encoding errors, gzip, protobuf/JSON decode, committed
   acknowledgement, write latency, and post-start worker-crash readiness.
 - Daemon tests bind real loopback listeners for lifecycle ownership, graceful
-  drain, routes, web assets, docs, and OpenAPI.
+  drain, routes, web assets, docs, OpenAPI, and slow or exited query workers.
 - Web workflows use Playwright at desktop and narrow viewports.
 - Release tests pack the public npm artifact, audit its allowlist, install it in
   a clean project, and exercise the installed executable.

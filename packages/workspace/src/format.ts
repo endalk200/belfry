@@ -1,7 +1,5 @@
 import type { OtlpAnyValue, ServiceIdentity, SpanDetail } from "@belfry/telemetry";
 
-import type { WorkspaceSignal } from "./model.js";
-
 export const formatService = (service: ServiceIdentity): string =>
 	[
 		service.namespace === undefined ? undefined : `${service.namespace}/`,
@@ -31,9 +29,6 @@ export const formatSeverity = (number: number | undefined, text: string | undefi
 
 export const formatSpanStatus = (span: Pick<SpanDetail, "endTimeNs" | "status">): "Error" | "Running" | "OK" =>
 	span.status.code === 2 ? "Error" : span.endTimeNs === undefined ? "Running" : "OK";
-
-export const emptyWorkspaceMessage = (signal: WorkspaceSignal): string =>
-	`No matching ${signal}. Configure an OTLP exporter, clear active filters, or inspect ingestion diagnostics.`;
 
 export type WorkspaceErrorPresentation = {
 	readonly kind: "invalid-query" | "not-found" | "unavailable" | "unexpected";

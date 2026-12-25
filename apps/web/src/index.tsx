@@ -1,6 +1,9 @@
+import { makeWorkspaceSession } from "@belfry/workspace";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { browserHost } from "./browser-host.js";
+import { connectWebWorkspace } from "./data-source.js";
 import { TelemetryWorkbench } from "./workbench.js";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
@@ -12,20 +15,21 @@ import "./inspector.css";
 const root = document.getElementById("root");
 if (root === null) throw new Error("Belfry web root is missing");
 
-const refreshIntervalMs = parsePositiveInteger(root.dataset.refreshIntervalMs, 2_000);
-const defaultRangeMinutes = parsePositiveInteger(root.dataset.defaultRangeMinutes, 15);
-const queryMaxResults = parsePositiveInteger(root.dataset.queryMaxResults, 500);
-const queryMaxLookbackMinutes = parsePositiveInteger(root.dataset.queryMaxLookbackMinutes, 10_080);
+const endpoint = window.location.origin;
+const maxResults = parsePositiveInteger(root.dataset.queryMaxResults, 500);
+const maxLookbackMinutes = parsePositiveInteger(root.dataset.queryMaxLookbackMinutes, 10_080);
+const session = makeWorkspaceSession({
+	host: browserHost,
+	connect: () => connectWebWorkspace(endpoint, maxResults),
+	refreshIntervalMs: parsePositiveInteger(root.dataset.refreshIntervalMs, 2_000),
+	defaultRangeMinutes: parsePositiveInteger(root.dataset.defaultRangeMinutes, 15),
+	maxResults,
+	maxLookbackMinutes,
+});
 
 createRoot(root).render(
 	<StrictMode>
-		<TelemetryWorkbench
-			endpoint={window.location.origin}
-			refreshIntervalMs={refreshIntervalMs}
-			defaultRangeMinutes={defaultRangeMinutes}
-			queryMaxResults={queryMaxResults}
-			queryMaxLookbackMinutes={queryMaxLookbackMinutes}
-		/>
+		<TelemetryWorkbench session={session} endpoint={endpoint} maxRangeMinutes={maxLookbackMinutes} />
 	</StrictMode>,
 );
 

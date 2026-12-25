@@ -3,8 +3,15 @@
 ## Shared Workspace behavior
 
 The browser renderer consumes `@belfry/workspace`. Shared state owns the active
-signal, Service Filter, bounded trace/log queries, selection, navigation
-history, refresh pause, collapsed spans, correlation, and waterfall structure.
+signal, Service Filter, bounded trace/log queries, selection, refresh pause,
+collapsed spans, correlation, and waterfall structure.
+
+A Workspace Session keeps that state live. It queries when filters or selections
+change, refreshes on the configured interval, cancels requests that a newer one
+replaces, and keeps the address current. React renders the session's snapshot
+and sends it actions. The browser owns navigation history: a developer's
+actions add an entry, and changes the session makes itself, such as advancing a
+live range or choosing the default span, replace the current one.
 
 The default range is the configured `interfaces.default_range_minutes` (15
 minutes out of the box), and refresh uses

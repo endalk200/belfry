@@ -1,12 +1,6 @@
 import type { LogSummary, ServiceIdentity, SpanDetail } from "@belfry/telemetry";
 import { assert, describe, it } from "@effect/vitest";
-import {
-	advanceWorkspaceTimeRange,
-	buildTraceWaterfall,
-	initialWorkspaceState,
-	reconcileSelection,
-	transitionWorkspace,
-} from "./model.js";
+import { advanceWorkspaceTimeRange, buildTraceWaterfall, initialWorkspaceState, transitionWorkspace } from "./model.js";
 
 const checkoutService: ServiceIdentity = {
 	namespace: "shop",
@@ -21,7 +15,7 @@ const paymentService: ServiceIdentity = {
 };
 
 describe("Telemetry Workspace", () => {
-	it("bypasses then restores Service Filters while moving through complete correlated logs", () => {
+	it("bypasses Service Filters while moving through complete correlated logs", () => {
 		const filtered = transitionWorkspace(initialWorkspaceState(), {
 			type: "service-filter-changed",
 			services: [checkoutService, paymentService],
@@ -54,9 +48,6 @@ describe("Telemetry Workspace", () => {
 			traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
 		});
 		assert.strictEqual(logs.selectedTraceId, "4bf92f3577b34da6a3ce929d0e0e4736");
-		const restored = transitionWorkspace(logs, { type: "back" });
-		assert.deepStrictEqual(restored.serviceFilter, [checkoutService, paymentService]);
-		assert.deepStrictEqual(restored.logQuery.services, [checkoutService, paymentService]);
 	});
 
 	it("opens a correlated log's complete trace and focuses its span", () => {
@@ -81,10 +72,6 @@ describe("Telemetry Workspace", () => {
 		assert.strictEqual(trace.selectedLogId, undefined);
 		assert.deepStrictEqual(trace.serviceFilter, []);
 		assert.deepStrictEqual(trace.traceQuery.services, []);
-		const restored = transitionWorkspace(trace, { type: "back" });
-		assert.deepStrictEqual(restored.serviceFilter, [checkoutService]);
-		assert.strictEqual(restored.selectedLogId, log.id);
-		assert.deepStrictEqual(restored.selectedLogContext, log);
 	});
 
 	it("falls back explicitly when a selected record disappears on refresh", () => {
@@ -118,19 +105,60 @@ describe("Telemetry Workspace", () => {
 		assert.strictEqual(removed.selectedSpanId, undefined);
 	});
 
-	it("reconciles a stale restored span to the loaded trace's first valid span", () => {
-		const selected = transitionWorkspace(initialWorkspaceState(), {
-			type: "trace-selected",
-			traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
-			spanId: "ffffffffffffffff",
+	it("selects one default span whether none is chosen or the chosen one is gone", () => {
+		const root = span({ spanId: "aaaaaaaaaaaaaaaa", parentSpanId: undefined, startTimeNs: 100n, endTimeNs: 300n });
+		const child = span({
+			spanId: "bbbbbbbbbbbbbbbb",
+			parentSpanId: root.spanId,
+			startTimeNs: 90n,
+			endTimeNs: 200n,
 		});
-		const reconciled = transitionWorkspace(selected, {
-			type: "trace-detail-loaded",
-			traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
-			spanIds: ["00f067aa0ba902b7", "00f067aa0ba902b8"],
-		});
+		const healthy = { traceId: root.traceId, rootSpanId: root.spanId, spans: [child, root] };
+		const failing = { ...healthy, spans: [root, { ...child, status: { code: 2 as const } }] };
+		const selectedSpanAfterLoading = (spanId: string | undefined, trace: typeof healthy) =>
+			transitionWorkspace(
+				transitionWorkspace(initialWorkspaceState(), {
+					type: "trace-selected",
+					traceId: root.traceId,
+					...(spanId === undefined ? {} : { spanId }),
+				}),
+				{ type: "trace-detail-loaded", trace },
+			).selectedSpanId;
 
-		assert.strictEqual(reconciled.selectedSpanId, "00f067aa0ba902b7");
+		assert.strictEqual(selectedSpanAfterLoading(undefined, healthy), root.spanId);
+		assert.strictEqual(selectedSpanAfterLoading("ffffffffffffffff", healthy), root.spanId);
+		assert.strictEqual(selectedSpanAfterLoading(undefined, failing), child.spanId);
+		assert.strictEqual(selectedSpanAfterLoading("ffffffffffffffff", failing), child.spanId);
+		assert.strictEqual(selectedSpanAfterLoading(root.spanId, failing), root.spanId);
+	});
+
+	it("closes a correlated log when a span, another signal, or trace removal takes its place", () => {
+		const withLog = transitionWorkspace(
+			transitionWorkspace(initialWorkspaceState(), {
+				type: "trace-selected",
+				traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+			}),
+			{ type: "log-selected", log: { id: "log-17" } },
+		);
+		const replaced = [
+			transitionWorkspace(withLog, {
+				type: "span-selected",
+				traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+				spanId: "00f067aa0ba902b7",
+			}),
+			transitionWorkspace(withLog, { type: "signal-changed", signal: "logs" }),
+			transitionWorkspace(withLog, { type: "results-refreshed", signal: "traces", ids: [], truncated: false }),
+		];
+
+		assert.strictEqual(withLog.selectedLogId, "log-17");
+		assert.deepStrictEqual(
+			replaced.map((state) => [state.selectedLogId, state.selectedLogContext]),
+			[
+				[undefined, undefined],
+				[undefined, undefined],
+				[undefined, undefined],
+			],
+		);
 	});
 
 	it("promotes a scalar detail attribute into the active signal filter", () => {
@@ -256,24 +284,6 @@ describe("Telemetry Workspace", () => {
 
 		assert.deepStrictEqual(sameTrace.collapsedSpanIds, ["aaaaaaaaaaaaaaaa"]);
 		assert.deepStrictEqual(nextTrace.collapsedSpanIds, []);
-	});
-
-	it("preserves selection by identity across refresh and safely falls back when it disappears", () => {
-		assert.deepStrictEqual(reconcileSelection(["one", "two", "three"], "two", 1), {
-			selectedId: "two",
-			selectedIndex: 1,
-			anchorIndex: 1,
-		});
-		assert.deepStrictEqual(reconcileSelection(["one", "three"], "two", 1), {
-			selectedId: "three",
-			selectedIndex: 1,
-			anchorIndex: 1,
-		});
-		assert.deepStrictEqual(reconcileSelection([], "two", 1), {
-			selectedId: undefined,
-			selectedIndex: -1,
-			anchorIndex: 0,
-		});
 	});
 });
 

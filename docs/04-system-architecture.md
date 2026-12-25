@@ -38,9 +38,9 @@ queries responsive while writes are in progress.
 | `@belfry/ingestion` | Admission, decode, response encoding, worker protocol |
 | `@belfry/storage` | Deep Store service over focused migration, writer, record-codec, query/facet, SQL, and retention modules |
 | `@belfry/query-api` | Effect HttpApi schemas, errors, cursors, typed client |
-| `@belfry/workspace` | Renderer-independent state transitions, shared typed client adapter, URL state, waterfall |
+| `@belfry/workspace` | Renderer-independent Workspace Session, state transitions, shared typed client adapter, URL state, waterfall |
 | `@belfry/daemon` | Listener, routes, query handlers, graceful lifecycle |
-| `@belfry/web` | React/Vite renderer and virtualized waterfall |
+| `@belfry/web` | React/Vite renderer, browser host adapter, and virtualized waterfall |
 | `@belfry/cli` | Public command surface and Daemon/database orchestration |
 
 ## Lifecycle ownership
