@@ -10,6 +10,9 @@ const requiredFiles = [
 	"dist/bin.js",
 	"dist/licenses/Effect-MIT.txt",
 	"dist/licenses/Effect-THIRD_PARTY_NOTICES.md",
+	"dist/licenses/Geist-OFL-1.1.txt",
+	"dist/licenses/Geist-Mono-OFL-1.1.txt",
+	"dist/licenses/Lucide-ISC-MIT.txt",
 	"dist/licenses/ini-ISC.txt",
 	"dist/licenses/OpenTelemetry-Apache-2.0.txt",
 	"dist/licenses/ProtobufJS-BSD-3-Clause.txt",
@@ -97,7 +100,8 @@ const missingFiles = requiredFiles.filter((file) => !actualFiles.includes(file))
 const webAssets = actualFiles.filter((file) => /^dist\/web\/assets\/.+\.(?:css|js)$/u.test(file));
 const requiredFileSet = new Set(requiredFiles);
 const unexpectedFiles = actualFiles.filter(
-	(file) => !requiredFileSet.has(file) && !/^dist\/web\/assets\/[A-Za-z0-9._-]+\.(?:css|js|svg|png|ico)$/u.test(file),
+	(file) =>
+		!requiredFileSet.has(file) && !/^dist\/web\/assets\/[A-Za-z0-9._-]+\.(?:css|js|svg|png|ico|woff2)$/u.test(file),
 );
 
 if (
@@ -130,7 +134,7 @@ if (
 ) {
 	throw new Error("The packaged CycloneDX SBOM is missing, empty, or does not match @belfry/cli.");
 }
-const documentedLicenses = new Set(["Apache-2.0", "BSD-3-Clause", "ISC", "MIT"]);
+const documentedLicenses = new Set(["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "OFL-1.1"]);
 const undocumentedLicenses = (sbom.components ?? [])
 	.flatMap((component) => component.licenses ?? [])
 	.map((license) => license.expression ?? "NOASSERTION")

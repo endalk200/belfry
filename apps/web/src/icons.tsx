@@ -73,18 +73,6 @@ export const FilterIcon = ({ size = 13 }: IconProps) => (
 	</svg>
 );
 
-export const LogsIcon = ({ size = 13 }: IconProps) => (
-	<svg {...base(size)} aria-hidden="true">
-		<path d="M3 4h10M3 8h10M3 12h6" />
-	</svg>
-);
-
-export const PulseIcon = ({ size = 32 }: IconProps) => (
-	<svg {...base(size)} aria-hidden="true">
-		<path d="M1.5 8.5h3l1.5-4 3 7 1.5-3h4" />
-	</svg>
-);
-
 /** Belfry brand mark: a bell built from signal bars. Source artwork lives in `assets/brand/`. */
 export const BelfryMark = ({ size = 24 }: IconProps) => (
 	<svg className="brand-mark" width={(size * 40) / 48} height={size} viewBox="0 0 40 48" aria-hidden="true">

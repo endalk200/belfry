@@ -1,19 +1,21 @@
-/** Deterministic, muted service hues so every span/list row identifies its service at a glance. */
-const serviceHues = [
-	"#7fb3e3", // blue
-	"#7ec9a2", // green
-	"#c9a2d6", // purple
-	"#e3b566", // amber
-	"#6cc4c4", // teal
-	"#e09a7a", // salmon
-	"#aab876", // olive
-	"#8b9de0", // indigo
-] as const;
+import { type ServiceIdentity, serviceIdentityKey } from "@belfry/telemetry";
 
-export const serviceColor = (name: string): string => {
+/** Keep a service's color stable across the picker, results, and waterfall. */
+const colors = [
+	"#b6ca6f",
+	"#64d2c6",
+	"#ef94c5",
+	"#f4b56e",
+	"#7ccce7",
+	"#80a8ff",
+	"#acd77d",
+	"#ae98ff",
+	"#e293cf",
+	"#76bfe0",
+];
+
+export function serviceColor(service: ServiceIdentity): string {
 	let hash = 0;
-	for (let index = 0; index < name.length; index += 1) {
-		hash = (hash * 31 + name.charCodeAt(index)) | 0;
-	}
-	return serviceHues[Math.abs(hash) % serviceHues.length] ?? serviceHues[0];
-};
+	for (const char of serviceIdentityKey(service)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+	return `color-mix(in srgb, ${colors[hash % colors.length]} var(--service-brightness), #191341)`;
+}

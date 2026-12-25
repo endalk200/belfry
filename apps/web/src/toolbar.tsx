@@ -1,13 +1,45 @@
 import type { LogSearchQuery, ServiceSummary, TraceSearchQuery } from "@belfry/query-api";
 import { type ServiceIdentity, serviceIdentityKey } from "@belfry/telemetry";
 import { formatService, type WorkspaceSignal, type WorkspaceState } from "@belfry/workspace";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FileText, GanttChart, Moon, Sun } from "lucide-react";
+import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { AdvancedFilters, countAdvancedFilters, formatMilliseconds } from "./advanced-filters.js";
 import { BelfryMark, ChevronDownIcon, CloseIcon, PauseIcon, PlayIcon, RefreshIcon, SearchIcon } from "./icons.js";
 import { serviceColor } from "./palette.js";
 
 export type WorkbenchPhase = "loading" | "ready" | "stale" | "invalid" | "reconnecting" | "unavailable";
+
+function ThemeToggle() {
+	const [light, setLight] = useState(() => {
+		try {
+			return localStorage.getItem("belfry.theme") === "light";
+		} catch {
+			return false;
+		}
+	});
+	useLayoutEffect(() => {
+		document.documentElement.dataset.theme = light ? "light" : "dark";
+		document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#ffffff" : "#191a21");
+	}, [light]);
+	return (
+		<button
+			type="button"
+			className="theme-toggle"
+			title={`Switch to ${light ? "dark" : "light"} theme`}
+			onClick={() => {
+				setLight(!light);
+				try {
+					localStorage.setItem("belfry.theme", light ? "dark" : "light");
+				} catch {
+					/* Private windows may block storage. */
+				}
+			}}
+		>
+			{light ? <Moon /> : <Sun />}
+		</button>
+	);
+}
 
 export type WorkspaceToolbarProps = {
 	readonly workspace: WorkspaceState;
@@ -43,6 +75,7 @@ export function WorkspaceToolbar({
 	onClear,
 }: WorkspaceToolbarProps) {
 	const query = workspace.signal === "traces" ? workspace.traceQuery : workspace.logQuery;
+	const connection = phase === "ready" ? (workspace.refreshPaused ? "Paused" : "Live") : phase;
 	const activeRangeMinutes = Math.max(
 		1,
 		Math.round(
@@ -139,6 +172,7 @@ export function WorkspaceToolbar({
 						aria-current={workspace.signal === "traces" ? "page" : undefined}
 						onClick={() => onSignal("traces")}
 					>
+						<GanttChart />
 						Traces
 					</button>
 					<button
@@ -147,6 +181,7 @@ export function WorkspaceToolbar({
 						aria-current={workspace.signal === "logs" ? "page" : undefined}
 						onClick={() => onSignal("logs")}
 					>
+						<FileText />
 						Logs
 					</button>
 				</nav>
@@ -219,7 +254,7 @@ export function WorkspaceToolbar({
 										<span
 											className="service-dot"
 											aria-hidden="true"
-											style={{ backgroundColor: serviceColor(service.name) }}
+											style={{ backgroundColor: serviceColor(service) }}
 										/>
 										<span className="service-name">{formatService(service)}</span>
 										<small>{workspace.signal === "traces" ? spanCount : logCount}</small>
@@ -282,16 +317,23 @@ export function WorkspaceToolbar({
 					<button
 						type="button"
 						className={workspace.refreshPaused ? "pause active" : "pause"}
+						aria-label={workspace.refreshPaused ? "Resume" : "Pause"}
 						onClick={onPause}
 						title={workspace.refreshPaused ? "Resume live refresh (p)" : "Pause live refresh (p)"}
 					>
 						{workspace.refreshPaused ? <PlayIcon /> : <PauseIcon />}
 						<span>{workspace.refreshPaused ? "Resume" : "Pause"}</span>
 					</button>
-					<div className={`connection connection-${phase}`} role="status" aria-live="polite">
+					<div
+						className={`connection connection-${connection.toLowerCase()}`}
+						role="status"
+						aria-live="polite"
+						title={connection}
+					>
 						<span className="connection-glyph" aria-hidden="true" />
-						<span>{phase === "ready" ? "Live" : phase}</span>
+						<span>{connection}</span>
 					</div>
+					<ThemeToggle />
 				</div>
 			</header>
 

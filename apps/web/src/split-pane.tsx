@@ -1,9 +1,9 @@
 import { type KeyboardEvent, type PointerEvent, type RefObject, useCallback, useRef, useState } from "react";
 
-const storageKey = "belfry.workbench.split";
-const defaultFraction = 0.42;
-const minimumFraction = 0.24;
-const maximumFraction = 0.72;
+const storageKey = "belfry.workbench.resultWidth";
+const defaultFraction = 0.23;
+const minimumFraction = 0.16;
+const maximumFraction = 0.4;
 const keyboardStep = 0.03;
 
 const clamp = (fraction: number): number => Math.min(maximumFraction, Math.max(minimumFraction, fraction));

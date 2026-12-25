@@ -13,11 +13,11 @@ import {
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { connectWebWorkspace, type WebWorkspaceDataSource } from "./data-source.js";
-import { LogDetailView, TraceDetailView } from "./details.js";
-import { PulseIcon } from "./icons.js";
-import { EmptyResults, LogList, TraceList } from "./lists.js";
+import { LogDetailView } from "./details.js";
+import { EmptyResults, Results } from "./lists.js";
 import { useSplitPane } from "./split-pane.js";
 import { type WorkbenchPhase, WorkspaceToolbar } from "./toolbar.js";
+import { TraceDetailView } from "./trace.js";
 
 export type TelemetryWorkbenchProps = {
 	readonly endpoint: string;
@@ -56,8 +56,13 @@ export function TelemetryWorkbench({
 	const servicesCacheRef = useRef({ rangeKey: "", fetchedAt: 0 });
 	const [traceDetail, setTraceDetail] = useState<TraceDetail>();
 	const [traceLogs, setTraceLogs] = useState<ReadonlyArray<LogSummary>>([]);
+	const [traceLogsTruncated, setTraceLogsTruncated] = useState(false);
+	const [resultsTruncated, setResultsTruncated] = useState(false);
+	const [traceError, setTraceError] = useState("");
+	const [logError, setLogError] = useState("");
 	const [logDetail, setLogDetail] = useState<LogDetail>();
 	const [phase, setPhase] = useState<WorkbenchPhase>("loading");
+	const [queryError, setQueryError] = useState("");
 	const [notice, setNotice] = useState("");
 	const split = useSplitPane();
 
@@ -80,7 +85,12 @@ export function TelemetryWorkbench({
 
 	const dispatchWorkspaceAction = useCallback(
 		(action: WorkspaceAction) => {
-			commitState(transitionWorkspace(workspaceRef.current, action));
+			let current = workspaceRef.current;
+			// The log and span share one inspector. Switch them in a single history entry.
+			if (current.selectedLogId && (action.type === "span-selected" || action.type === "signal-changed")) {
+				current = transitionWorkspace(current, { type: "detail-closed", detail: "log" });
+			}
+			commitState(transitionWorkspace(current, action));
 		},
 		[commitState],
 	);
@@ -113,8 +123,9 @@ export function TelemetryWorkbench({
 			.then((connected) => {
 				if (!cancelled) installDataSource(connected);
 			})
-			.catch(() => {
+			.catch((error) => {
 				if (cancelled) return;
+				setQueryError(presentWorkspaceError(error).message);
 				setPhase("unavailable");
 			});
 		return () => {
@@ -138,11 +149,18 @@ export function TelemetryWorkbench({
 					dataSource.getTrace(traceId, { signal: controller.signal }),
 					dataSource.listCorrelatedLogs(traceId, undefined, { signal: controller.signal }),
 				]);
-				if (generation !== traceDetailGenerationRef.current || workspaceRef.current.selectedTraceId !== traceId)
+				if (
+					controller.signal.aborted ||
+					generation !== traceDetailGenerationRef.current ||
+					workspaceRef.current.signal !== "traces" ||
+					workspaceRef.current.selectedTraceId !== traceId
+				)
 					return;
 				traceDetailRefreshedAtRef.current = Date.now();
 				setTraceDetail(detail);
+				setTraceError("");
 				setTraceLogs(correlatedLogs.items);
+				setTraceLogsTruncated(correlatedLogs.truncated);
 				const latest = workspaceRef.current;
 				const reconciled = transitionWorkspace(latest, {
 					type: "trace-detail-loaded",
@@ -150,11 +168,22 @@ export function TelemetryWorkbench({
 					spanIds: detail.spans.map((span) => span.spanId),
 				});
 				if (reconciled !== latest) commitState(reconciled, "replace");
+				else if (!latest.selectedSpanId) {
+					const initial =
+						detail.spans.find((s) => s.status.code === 2) ??
+						detail.spans.find((s) => s.spanId === detail.rootSpanId) ??
+						detail.spans[0];
+					if (initial)
+						commitState(
+							transitionWorkspace(latest, { type: "span-selected", traceId, spanId: initial.spanId }),
+							"replace",
+						);
+				}
 			} catch (error) {
 				if (controller.signal.aborted) return;
 				// Background refreshes fail quietly; the loaded detail stays useful.
 				if (mode === "initial" && workspaceRef.current.selectedTraceId === traceId)
-					setNotice(presentWorkspaceError(error).message);
+					setTraceError(presentWorkspaceError(error).message);
 			} finally {
 				if (traceDetailAbortRef.current === controller) traceDetailAbortRef.current = null;
 			}
@@ -202,6 +231,7 @@ export function TelemetryWorkbench({
 				setServices(servicePage.items);
 				servicesCacheRef.current = { rangeKey, fetchedAt: Date.now() };
 			}
+			setResultsTruncated(resultPage.truncated);
 			if (current.signal === "traces") {
 				const previousTraces = tracesRef.current;
 				const nextTraces = resultPage.items as ReadonlyArray<TraceSummary>;
@@ -229,7 +259,16 @@ export function TelemetryWorkbench({
 				ids: resultPage.items.map((item) => ("traceId" in item && !("id" in item) ? item.traceId : item.id)),
 				truncated: resultPage.truncated,
 			});
-			if (refreshed !== latest) commitState(refreshed, "replace");
+			if (refreshed !== latest) {
+				const removedTrace = latest.signal === "traces" && latest.selectedTraceId && !refreshed.selectedTraceId;
+				commitState(
+					removedTrace
+						? transitionWorkspace(refreshed, { type: "detail-closed", detail: "trace" })
+						: refreshed,
+					"replace",
+				);
+			}
+			setQueryError("");
 			setPhase("ready");
 		} catch (error) {
 			if (controller.signal.aborted) return;
@@ -240,6 +279,7 @@ export function TelemetryWorkbench({
 				return;
 			const hasData = current.signal === "traces" ? tracesRef.current.length > 0 : logsRef.current.length > 0;
 			const presentation = presentWorkspaceError(error);
+			setQueryError(presentation.message);
 			setPhase(presentation.kind === "invalid-query" ? "invalid" : hasData ? "stale" : "unavailable");
 		}
 	}, [commitState, dataSource, loadTraceDetail]);
@@ -270,7 +310,8 @@ export function TelemetryWorkbench({
 	}, [refreshIntervalMs, refreshNow, workspace.refreshPaused]);
 
 	useEffect(() => {
-		const traceId = workspace.selectedTraceId;
+		const traceId = workspace.signal === "traces" ? workspace.selectedTraceId : undefined;
+		setTraceError("");
 		if (traceId === undefined || dataSource === undefined) {
 			traceDetailAbortRef.current?.abort();
 			setTraceDetail(undefined);
@@ -280,11 +321,12 @@ export function TelemetryWorkbench({
 		setTraceDetail((current) => (current?.traceId === traceId ? current : undefined));
 		traceDetailRefreshedAtRef.current = 0;
 		void loadTraceDetail(traceId, "initial");
-	}, [dataSource, loadTraceDetail, workspace.selectedTraceId]);
+	}, [dataSource, loadTraceDetail, workspace.selectedTraceId, workspace.signal]);
 
 	const logDetailAbortRef = useRef<AbortController | null>(null);
 	useEffect(() => {
 		const logId = workspace.selectedLogId;
+		setLogError("");
 		if (logId === undefined || dataSource === undefined) {
 			logDetailAbortRef.current?.abort();
 			setLogDetail(undefined);
@@ -300,7 +342,7 @@ export function TelemetryWorkbench({
 				if (!controller.signal.aborted) setLogDetail(detail);
 			})
 			.catch((error) => {
-				if (!controller.signal.aborted) setNotice(presentWorkspaceError(error).message);
+				if (!controller.signal.aborted) setLogError(presentWorkspaceError(error).message);
 			});
 		return () => {
 			controller.abort();
@@ -340,7 +382,7 @@ export function TelemetryWorkbench({
 				const current = workspaceRef.current;
 				if (current.selectedLogId !== undefined) {
 					dispatchWorkspaceAction({ type: "detail-closed", detail: "log" });
-				} else if (current.selectedTraceId !== undefined) {
+				} else if (current.signal === "traces" && current.selectedTraceId !== undefined) {
 					dispatchWorkspaceAction({ type: "detail-closed", detail: "trace" });
 				}
 			}
@@ -349,12 +391,11 @@ export function TelemetryWorkbench({
 		return () => window.removeEventListener("keydown", handleShortcut);
 	}, [dispatchWorkspaceAction, refreshNow]);
 
-	// Reveal the log inspector when it opens beneath an open trace detail.
-	const logDetailId = logDetail?.id;
 	useEffect(() => {
-		if (logDetailId === undefined) return;
-		document.getElementById("log-detail")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-	}, [logDetailId]);
+		if (!notice) return;
+		const timer = window.setTimeout(() => setNotice(""), 3500);
+		return () => window.clearTimeout(timer);
+	}, [notice]);
 
 	const clearFilters = () => dispatchWorkspaceAction({ type: "filters-cleared" });
 	const changeRange = (minutes: number) => {
@@ -382,11 +423,24 @@ export function TelemetryWorkbench({
 	};
 	const closeLog = () => dispatchWorkspaceAction({ type: "detail-closed", detail: "log" });
 	const closeTrace = () => dispatchWorkspaceAction({ type: "detail-closed", detail: "trace" });
-	const selectLog = (log: LogSummary) => dispatchWorkspaceAction({ type: "log-selected", log });
 
 	const showingTraceDetail = workspace.signal === "traces" && workspace.selectedTraceId !== undefined;
 	const showingDetail = showingTraceDetail || workspace.selectedLogId !== undefined;
 	const activeItems = workspace.signal === "traces" ? traces : logs;
+	const logInspector =
+		workspace.selectedLogId === undefined ? null : logDetail?.id === workspace.selectedLogId ? (
+			<LogDetailView
+				key={logDetail.id}
+				log={logDetail}
+				onAction={dispatchWorkspaceAction}
+				onClose={closeLog}
+				onNotice={setNotice}
+				results={workspace.signal === "logs" ? logs : []}
+				inTrace={showingTraceDetail}
+			/>
+		) : (
+			<PendingDetail kind="log" error={logError} onClose={closeLog} />
+		);
 
 	return (
 		<div className="app-shell">
@@ -395,7 +449,9 @@ export function TelemetryWorkbench({
 				services={services}
 				phase={phase}
 				maxRangeMinutes={queryMaxLookbackMinutes}
-				onSignal={(signal) => dispatchWorkspaceAction({ type: "signal-changed", signal })}
+				onSignal={(signal) => {
+					if (signal !== workspace.signal) dispatchWorkspaceAction({ type: "signal-changed", signal });
+				}}
 				onSearch={changeSearch}
 				onSort={changeSort}
 				onTraceQuery={(query) => dispatchWorkspaceAction({ type: "trace-query-changed", query })}
@@ -409,78 +465,94 @@ export function TelemetryWorkbench({
 				onClear={clearFilters}
 			/>
 
+			{queryError && (activeItems.length > 0 || showingDetail) && (
+				<p className="query-warning" role="alert">
+					{queryError}
+					{activeItems.length > 0 ? " Showing previous results." : ""}
+				</p>
+			)}
 			<main
 				ref={split.containerRef}
-				className={`workbench-body${showingDetail ? " has-detail" : ""}${split.dragging ? " dragging" : ""}`}
+				className={`workbench-body ${workspace.signal}${showingDetail ? " has-detail" : ""}${split.dragging ? " dragging" : ""}`}
 				style={{ "--list-fraction": `${(split.fraction * 100).toFixed(2)}%` } as CSSProperties}
 			>
 				<section className="list-pane" aria-label="Results">
-					{activeItems.length === 0 && phase !== "loading" && phase !== "reconnecting" ? (
+					{activeItems.length === 0 && (phase === "invalid" || phase === "unavailable") && (
+						<div className="empty-state" role="alert">
+							<h2>{phase === "invalid" ? "Check your filters" : "Couldn’t load telemetry"}</h2>
+							{!showingDetail && <p>{queryError}</p>}
+							<button
+								className="action"
+								type="button"
+								onClick={
+									phase === "invalid"
+										? clearFilters
+										: dataSource
+											? refreshNow
+											: () => window.location.reload()
+								}
+							>
+								{phase === "invalid" ? "Clear filters" : "Retry"}
+							</button>
+						</div>
+					)}
+					{activeItems.length === 0 && phase === "ready" ? (
 						<EmptyResults
-							signal={workspace.signal}
+							workspace={workspace}
 							endpoint={endpoint}
-							fromNs={
-								workspace.signal === "traces" ? workspace.traceQuery.fromNs : workspace.logQuery.fromNs
-							}
-							toNs={workspace.signal === "traces" ? workspace.traceQuery.toNs : workspace.logQuery.toNs}
+							onRange={changeRange}
+							maxRangeMinutes={queryMaxLookbackMinutes}
 							onClear={clearFilters}
 						/>
 					) : null}
-					{workspace.signal === "traces" && traces.length > 0 ? (
-						<TraceList
-							items={traces}
-							selectedTraceId={workspace.selectedTraceId}
-							onSelect={(trace) =>
-								dispatchWorkspaceAction({ type: "trace-selected", traceId: trace.traceId })
-							}
+					{activeItems.length > 0 && (
+						<Results
+							key={workspace.signal}
+							items={activeItems}
+							workspace={workspace}
+							onAction={dispatchWorkspaceAction}
+							truncated={resultsTruncated}
 						/>
-					) : null}
-					{workspace.signal === "logs" && logs.length > 0 ? (
-						<LogList items={logs} selectedLogId={workspace.selectedLogId} onSelect={selectLog} />
-					) : null}
+					)}
 					{(phase === "loading" || phase === "reconnecting") && activeItems.length === 0 ? (
 						<LoadingPanel label="Loading telemetry…" />
 					) : null}
 				</section>
 
-				<div className={split.dragging ? "pane-divider dragging" : "pane-divider"} {...split.separatorProps} />
-
-				<section className="detail-pane" aria-label="Detail">
-					{showingTraceDetail ? (
-						traceDetail === undefined ? (
-							<LoadingPanel label="Loading trace…" />
-						) : (
-							<TraceDetailView
-								trace={traceDetail}
-								logs={traceLogs}
-								workspace={workspace}
-								onAction={dispatchWorkspaceAction}
-								onOpenLog={selectLog}
-								onClose={closeTrace}
-								onNotice={setNotice}
-							/>
-						)
-					) : null}
-					{logDetail !== undefined ? (
-						<LogDetailView
-							log={logDetail}
-							onAction={dispatchWorkspaceAction}
-							onClose={closeLog}
-							onOpenTrace={() =>
-								dispatchWorkspaceAction({ type: "correlated-trace-opened", log: logDetail })
-							}
-							onNotice={setNotice}
+				{showingDetail && (
+					<>
+						<div
+							className={split.dragging ? "pane-divider dragging" : "pane-divider"}
+							{...split.separatorProps}
 						/>
-					) : null}
-					{!showingDetail ? (
-						<div className="detail-placeholder-pane">
-							<span aria-hidden="true">
-								<PulseIcon size={22} />
-							</span>
-							<p>Select a {workspace.signal === "traces" ? "trace" : "log"} to inspect it.</p>
-						</div>
-					) : null}
-				</section>
+
+						<section
+							className="detail-pane"
+							aria-label="Detail"
+							key={showingTraceDetail ? workspace.selectedTraceId : workspace.selectedLogId}
+						>
+							{showingTraceDetail ? (
+								!traceDetail || traceDetail.traceId !== workspace.selectedTraceId ? (
+									<PendingDetail kind="trace" error={traceError} onClose={closeTrace} />
+								) : (
+									<TraceDetailView
+										key={traceDetail.traceId}
+										trace={traceDetail}
+										logs={traceLogs}
+										logsTruncated={traceLogsTruncated}
+										logInspector={logInspector}
+										workspace={workspace}
+										onAction={dispatchWorkspaceAction}
+										onClose={closeTrace}
+										onNotice={setNotice}
+									/>
+								)
+							) : (
+								logInspector
+							)}
+						</section>
+					</>
+				)}
 			</main>
 
 			<footer className="status-bar">
@@ -495,6 +567,17 @@ export function TelemetryWorkbench({
 			<div className="notice" aria-live="polite" aria-atomic="true">
 				{notice}
 			</div>
+		</div>
+	);
+}
+
+function PendingDetail({ kind, error, onClose }: { kind: string; error: string; onClose: () => void }) {
+	return (
+		<div className="empty-state">
+			{error ? <p role="alert">{error}</p> : <LoadingPanel label={`Loading ${kind}…`} />}
+			<button type="button" className="action" onClick={onClose}>
+				Close {kind}
+			</button>
 		</div>
 	);
 }
