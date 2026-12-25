@@ -52,6 +52,8 @@ export function TraceDetailView({
 }) {
 	const span = trace.spans.find((s) => s.spanId === workspace.selectedSpanId);
 	const [inspect, setInspect] = useState(false);
+	// Opening a log unmounts the span inspector, so its section lives here.
+	const [spanSection, setSpanSection] = useState("Attributes");
 	const showingInspector = inspect || !!logInspector;
 	const inspector = useRef<HTMLElement>(null);
 	const recordId = workspace.selectedLogId ?? workspace.selectedSpanId;
@@ -184,6 +186,8 @@ export function TraceDetailView({
 							logs={logs.filter((log) => log.spanId === span.spanId)}
 							onNotice={onNotice}
 							onAction={onAction}
+							section={spanSection}
+							onSection={setSpanSection}
 						/>
 					) : (
 						<p className="empty-note">No span selected.</p>

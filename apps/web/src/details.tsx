@@ -12,6 +12,7 @@ import { CopyId, ServiceName, Severity, Timestamp, timestamp } from "./telemetry
 import { useVirtualWindow } from "./virtual-list.js";
 
 type Actions = { onAction: (action: WorkspaceAction) => void; onNotice: (message: string) => void };
+type SectionState = { section: string; onSection: (section: string) => void };
 
 export function CorrelatedLogs({
 	logs,
@@ -59,7 +60,9 @@ export function SpanInspector({
 	logs,
 	onNotice,
 	onAction,
-}: Actions & { span: SpanDetail; logs: readonly LogSummary[] }) {
+	section,
+	onSection,
+}: Actions & SectionState & { span: SpanDetail; logs: readonly LogSummary[] }) {
 	const status = formatSpanStatus(span);
 	const duration = span.endTimeNs === undefined ? undefined : span.endTimeNs - span.startTimeNs;
 	return (
@@ -104,7 +107,7 @@ export function SpanInspector({
 					</p>
 				)}
 			</section>
-			<RecordSections record={span} onAction={onAction} />
+			<RecordSections record={span} onAction={onAction} section={section} onSection={onSection} />
 		</article>
 	);
 }
@@ -117,6 +120,7 @@ export function LogDetailView({
 	results,
 	inTrace,
 }: Actions & { log: LogDetail; onClose: () => void; results: readonly LogSummary[]; inTrace: boolean }) {
+	const [section, setSection] = useState("Attributes");
 	const related = log.traceId ? results.filter((r) => r.traceId === log.traceId && r.id !== log.id) : [];
 	return (
 		<article className="inspector log-detail" aria-label="Log record">
@@ -158,7 +162,7 @@ export function LogDetailView({
 					<pre>{formatAnyValue(log.body)}</pre>
 				</section>
 			)}
-			<RecordSections record={log} onAction={onAction} />
+			<RecordSections record={log} onAction={onAction} section={section} onSection={setSection} />
 			{inTrace && (
 				<button type="button" className="text-button" onClick={onClose}>
 					Back to span
@@ -175,8 +179,12 @@ export function LogDetailView({
 }
 
 type RecordData = SpanDetail | LogDetail;
-function RecordSections({ record, onAction }: { record: RecordData; onAction: Actions["onAction"] }) {
-	const [section, setSection] = useState("Attributes");
+function RecordSections({
+	record,
+	onAction,
+	section,
+	onSection,
+}: SectionState & { record: RecordData; onAction: Actions["onAction"] }) {
 	const log = "id" in record;
 	const sections = log ? ["Attributes", "Details"] : ["Attributes", "Events", "Links", "Details"];
 	const counts: Record<string, number> = log ? {} : { Events: record.events.length, Links: record.links.length };
@@ -184,7 +192,7 @@ function RecordSections({ record, onAction }: { record: RecordData; onAction: Ac
 		<>
 			<nav className="record-sections" aria-label={log ? "Log sections" : "Span sections"}>
 				{sections.map((name) => (
-					<button type="button" aria-pressed={section === name} onClick={() => setSection(name)} key={name}>
+					<button type="button" aria-pressed={section === name} onClick={() => onSection(name)} key={name}>
 						{name}
 						{counts[name] !== undefined && ` (${counts[name]})`}
 					</button>
