@@ -6,7 +6,30 @@ import { type BelfryConfiguration, defaultBelfryConfiguration } from "@belfry/co
 import { failingWriterWorkerUrl } from "@belfry/ingestion/test-support";
 import { Effect } from "effect";
 
-import { startDaemonServer } from "./server.js";
+import { type DaemonServerOptions, startDaemonServer } from "./server.js";
+
+// Written as it happens, so a stalled run still shows the last step it reached.
+const logTiming = (step: string) => console.error(`[${performance.now().toFixed(0).padStart(6)} ms] ${step}`);
+
+const fetch: (input: string, init?: RequestInit) => Promise<Response> = async (input, init) => {
+	const { host, pathname } = new URL(input);
+	const step = `${init?.method ?? "GET"} ${host}${pathname}`;
+	logTiming(`${step} started`);
+	const response = await globalThis.fetch(input, init);
+	logTiming(`${step} -> ${response.status}`);
+	return response;
+};
+
+// Finalizers run in reverse, so these two bracket the shutdown of the Daemon started between them.
+const startTimedDaemon = (name: string, options: DaemonServerOptions) =>
+	Effect.gen(function* () {
+		yield* Effect.addFinalizer(() => Effect.sync(() => logTiming(`${name} Daemon stopped`)));
+		logTiming(`${name} Daemon starting`);
+		const daemon = yield* startDaemonServer(options);
+		logTiming(`${name} Daemon listening on ${daemon.port}`);
+		yield* Effect.addFinalizer(() => Effect.sync(() => logTiming(`${name} Daemon stopping`)));
+		return daemon;
+	});
 
 const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
 const spanId = "00f067aa0ba902b7";
@@ -133,7 +156,7 @@ const slowQueryConfiguration: BelfryConfiguration = {
 const result = await Effect.runPromise(
 	Effect.scoped(
 		Effect.gen(function* () {
-			const daemon = yield* startDaemonServer({ configuration, webRoot: webFixtureRoot });
+			const daemon = yield* startTimedDaemon("main", { configuration, webRoot: webFixtureRoot });
 			const webRoot = yield* Effect.promise(() => fetch(`${daemon.endpoint}/traces`));
 			const webRootBody = yield* Effect.promise(() => webRoot.text());
 			const webDeepLink = yield* Effect.promise(() => fetch(`${daemon.endpoint}/traces/${traceId}`));
@@ -358,11 +381,11 @@ const result = await Effect.runPromise(
 					}),
 				}),
 			);
-			const localhostDaemon = yield* startDaemonServer({ configuration: localhostConfiguration });
+			const localhostDaemon = yield* startTimedDaemon("localhost", { configuration: localhostConfiguration });
 			const localhostHealth = (yield* Effect.promise(() =>
 				fetch(`${localhostDaemon.endpoint}/api/health`).then((response) => response.json()),
 			)) as { daemon?: { endpoint?: string } };
-			const degradedDaemon = yield* startDaemonServer({ configuration: degradedConfiguration });
+			const degradedDaemon = yield* startTimedDaemon("degraded", { configuration: degradedConfiguration });
 			const degradedHealthResponse = yield* Effect.promise(() => fetch(`${degradedDaemon.endpoint}/api/health`));
 			const degradedHealth = (yield* Effect.promise(() => degradedHealthResponse.json())) as {
 				status: string;
@@ -396,7 +419,7 @@ const result = await Effect.runPromise(
 					body: JSON.stringify(tracePayload()),
 				}),
 			);
-			const failedWriterDaemon = yield* startDaemonServer({
+			const failedWriterDaemon = yield* startTimedDaemon("failed-writer", {
 				configuration: failedWriterConfiguration,
 				ingestionWorkerUrl: failingWriterWorkerUrl,
 			});
@@ -410,7 +433,7 @@ const result = await Effect.runPromise(
 			const failedWriterHealth = (yield* Effect.promise(() =>
 				fetch(`${failedWriterDaemon.endpoint}/api/health`).then((response) => response.json()),
 			)) as { status: string; writerReady: boolean; message?: string };
-			const slowQueryDaemon = yield* startDaemonServer({
+			const slowQueryDaemon = yield* startTimedDaemon("slow-query", {
 				configuration: slowQueryConfiguration,
 				queryWorkerUrl: new URL("./test-support/slow-query-worker.ts", import.meta.url),
 			});

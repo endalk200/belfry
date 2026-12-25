@@ -5,7 +5,7 @@ import { opentelemetry } from "@belfry/otlp-proto";
 import { openTelemetryReader } from "@belfry/storage";
 import { Effect, Fiber } from "effect";
 
-import { openIngestionAdmission } from "./admission.js";
+import { type IngestionReservation, openIngestionAdmission } from "./admission.js";
 import { failingWriterWorkerUrl } from "./test-support.js";
 
 const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -186,6 +186,60 @@ const failedWorker = await Effect.runPromise(
 		}),
 	),
 );
+const openExitingAdmission = (databaseName: string) =>
+	openIngestionAdmission({
+		storage: { databasePath: join(stateDirectory, databaseName) },
+		maxCompressedBytes: 16_384,
+		maxDecompressedBytes: 65_536,
+		queueRequestCapacity: 2,
+		queueByteCapacity: 32_768,
+		writerTimeoutMs: 3_000,
+		drainTimeoutMs: 100,
+		retentionMaxAgeNs: 604_800_000_000_000n,
+		retentionMaxBytes: 1_073_741_824n,
+		retentionBatchSize: 100,
+		workerUrl: new URL("./test-support/exiting-writer-worker.ts", import.meta.url),
+	});
+let exitedShutdownStartedAt = 0;
+const exitedWorker = await Effect.runPromise(
+	Effect.scoped(
+		Effect.gen(function* () {
+			const admission = yield* openExitingAdmission("unused-exiting-worker.db");
+			const body = encoder.encode(JSON.stringify(tracePayload()));
+			const request = { signal: "traces", contentType: "application/json" } as const;
+			const timedSubmit = (reservation: IngestionReservation) =>
+				Effect.gen(function* () {
+					const startedAt = performance.now();
+					const submitted = yield* Effect.result(reservation.submit(body));
+					return {
+						failureTag: submitted._tag === "Failure" ? submitted.failure._tag : undefined,
+						durationMs: performance.now() - startedAt,
+					};
+				});
+			// The Daemon reserves capacity before it reads a body, so both requests are admitted up front.
+			const unanswered = yield* admission.reserve(request, 4_096);
+			const late = yield* admission.reserve(request, 4_096);
+			const unansweredSubmit = yield* timedSubmit(unanswered);
+			yield* Effect.sleep(50);
+			const lateSubmit = yield* timedSubmit(late);
+			exitedShutdownStartedAt = performance.now();
+			return { unansweredSubmit, lateSubmit };
+		}),
+	),
+);
+const exitedShutdownMs = performance.now() - exitedShutdownStartedAt;
+const idleExitSnapshot = await Effect.runPromise(
+	Effect.scoped(
+		Effect.gen(function* () {
+			const admission = yield* openExitingAdmission("unused-idle-exit.db");
+			yield* admission.checkpoint;
+			const deadline = performance.now() + 1_000;
+			while ((yield* admission.snapshot).accepting && performance.now() < deadline) yield* Effect.sleep(5);
+			const { accepting, writerFailure } = yield* admission.snapshot;
+			return { accepting, writerFailure };
+		}),
+	),
+);
 const rejectionLatencyMs = await Effect.runPromise(
 	Effect.scoped(
 		Effect.gen(function* () {
@@ -218,7 +272,9 @@ const rejectionLatencyMs = await Effect.runPromise(
 		}),
 	),
 );
-console.log(`BELFRY_TEST_RESULT=${JSON.stringify({ ...result, failedWorker, rejectionLatencyMs })}`);
+console.log(
+	`BELFRY_TEST_RESULT=${JSON.stringify({ ...result, failedWorker, exitedWorker, exitedShutdownMs, idleExitSnapshot, rejectionLatencyMs })}`,
+);
 
 function tracePayload(nextTraceId = traceId, nextSpanId = spanId) {
 	return {

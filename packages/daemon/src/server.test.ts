@@ -126,6 +126,8 @@ const runHarness = (): Record<string, unknown> => {
 		cwd: process.cwd(),
 		encoding: "utf8",
 		env: { ...process.env, NO_COLOR: "1" },
+		// Vitest cannot interrupt spawnSync. Stop before its limit so a stall reports the harness step timings.
+		timeout: 25_000,
 	});
 	if (child.status !== 0) {
 		throw new Error(`Daemon harness failed (${child.status ?? "signal"}).\n${child.stdout}\n${child.stderr}`);
