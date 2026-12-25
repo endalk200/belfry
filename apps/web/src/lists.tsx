@@ -18,6 +18,8 @@ export function Results({ items, workspace, onAction, truncated }: ResultsProps)
 	const errorsOnly = traces ? workspace.traceQuery.status === "error" : workspace.logQuery.minimumSeverity === 17;
 	const rows = useMemo(() => items.map(describeResult), [items]);
 	const errors = rows.filter((row) => row.error).length;
+	const errorCount = `${errors} ${errors === 1 ? "error" : "errors"}`;
+	const filterLabel = traces ? "Toggle errors only" : "Filter by severity number ≥ 17";
 	const toggleErrors = () =>
 		onAction(
 			traces
@@ -53,15 +55,17 @@ export function Results({ items, workspace, onAction, truncated }: ResultsProps)
 					{items.length}
 					{truncated ? "+" : ""}
 				</span>
+				{!traces && <span className="log-error-count">{errorCount}</span>}
 				<button
 					type="button"
 					className="errors-only"
 					onClick={toggleErrors}
 					aria-pressed={errorsOnly}
-					title="Toggle errors only"
+					title={traces ? filterLabel : `${filterLabel}. Excludes logs with text-only severity.`}
+					aria-label={traces ? undefined : filterLabel}
 				>
 					<CircleAlert />
-					{errors} {errors === 1 ? "error" : "errors"}
+					{traces ? errorCount : "Level ≥ 17"}
 				</button>
 			</header>
 			<ActivityChart items={rows} selected={selected} />

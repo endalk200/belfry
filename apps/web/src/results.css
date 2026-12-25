@@ -1,11 +1,17 @@
 .results-header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
 	padding: 14px var(--pad) 9px;
 }
 .results-header h2 {
 	font-size: 1.32rem;
+}
+.log-error-count {
+	font-size: 0.94rem;
+	color: var(--muted);
+	white-space: nowrap;
 }
 .errors-only {
 	margin-left: auto;
