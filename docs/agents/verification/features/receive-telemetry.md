@@ -4,7 +4,7 @@ An instrumented Service exports traces and logs to Belfry over OTLP/HTTP, and th
 
 ## Sub-features
 
-- `receive-empty` tells the developer where to send telemetry when nothing has arrived.
+- `receive-empty` shows how to connect a first Service while the Store holds no telemetry.
 - `receive-sdk` accepts traces and logs from an OpenTelemetry SDK.
 - `receive-json` accepts OTLP JSON.
 - `receive-protobuf` accepts gzip-compressed OTLP protobuf.
@@ -16,7 +16,7 @@ An instrumented Service exports traces and logs to Belfry over OTLP/HTTP, and th
 
 - Point an OpenTelemetry SDK's OTLP/HTTP exporter at the Daemon.
 - Send a `POST` request to `/v1/traces` or `/v1/logs`.
-- Choose `Ingestion diagnostics` in the Workspace's empty state.
+- Choose `Ingestion diagnostics` under an empty result, once the Store holds some telemetry.
 
 ## Driving it with verify.ts
 
@@ -25,13 +25,13 @@ Preconditions:
 - The run was launched with `v launch --empty`.
 - Nothing has been exported to it yet.
 
-- **Empty state.** Open the Workspace. The heading `No traces in this time range` appears with the address to send traces to, and the accepted counters are zero.
+- **Empty state.** Open the Workspace. The heading `Waiting for your first Service` appears with the `OTEL_*` settings for this run's endpoint, and the accepted counters are zero.
 
   ```sh
-  v browser steps <<'STEPS'
+  v browser steps <<STEPS
   goto /traces
-  expect --role heading --name "No traces in this time range"
-  expect --role region --name Results --contains "/v1/traces"
+  expect --role heading --name "Waiting for your first Service"
+  expect --role region --name Results --contains "OTEL_EXPORTER_OTLP_ENDPOINT=$(v endpoint)"
   capture receive-telemetry/empty
   STEPS
   v api GET /api/ingestion/stats | grep '"acceptedTraceRecords":"0","acceptedLogRecords":"0"'
@@ -105,6 +105,7 @@ Preconditions:
 
 ## Gotchas
 
+- `Waiting for your first Service` appears only while the Store is empty. Once anything is stored, an empty list reads `No traces in this time range` instead, and only that one links to `Ingestion diagnostics`.
 - Sending the fixture twice replaces the trace but stores the log a second time. Launch a new run when a recipe counts logs.
 - Counters count spans and logs, not requests or traces.
 - A refused remote origin is not listed in diagnostics. Only payload and storage failures are.
