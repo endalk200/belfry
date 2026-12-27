@@ -57,6 +57,10 @@ run("bun", [
 await cp(join(repoRoot, "apps", "web", "dist"), join(distDirectory, "web"), { recursive: true });
 await rm(join(distDirectory, "web", ".sbom-modules.json"), { force: true });
 
+for (const skill of ["belfry-setup", "belfry-debug"]) {
+	await cp(join(repoRoot, "skills", skill), join(distDirectory, "skills", skill), { recursive: true });
+}
+
 const licenseDirectory = join(distDirectory, "licenses");
 const webModules = join(repoRoot, "apps", "web", "node_modules");
 await mkdir(licenseDirectory, { recursive: true });

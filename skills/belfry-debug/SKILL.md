@@ -1,112 +1,71 @@
 ---
 name: belfry-debug
-description: Use Belfry to set up local observability, export OpenTelemetry traces or logs, or debug a Service through bounded searches and exact trace/span/log correlations.
+description: Use when checking that a change works in a locally running application, finding why an operation failed or was slow, or reading an application's traces and logs from Belfry.
+compatibility: Requires the belfry CLI 0.2.0 or later.
 ---
 
-# Belfry
+# Debug with Belfry
 
-Establish a **telemetry handshake**, then follow the **evidence trail**.
+Belfry stores the traces and logs that local applications send it. Read them as **evidence**: run the operation, then see what the application recorded while doing it.
 
-Belfry is a local-development workbench. Use its verified Daemon endpoint and
-bounded Query API; treat the shared SQLite Telemetry Store as an implementation
-detail. Keep telemetry on loopback and redact sensitive values before export.
+`belfry errors --help` must work before you start. If the command is unknown, ask the developer to install the current CLI with `bun add --global @belfry/cli`. Every command documents its flags under `--help`.
 
-## 1. Establish the Daemon endpoint
+## 1. Run the operation
 
-Resolve the command before running it:
+Note the time, then run the operation in question against the running application:
 
-- In the Belfry source repository, use `bun run belfry --`.
-- Elsewhere, use an installed `belfry`.
+```sh
+START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+```
 
-Run `daemon status --json`. When it is stopped, run `daemon start --json`.
-Capture the `endpoint` from the JSON instead of assuming the default port, then
-request `GET {endpoint}/api/health`.
+Pass this time as `--since` to every command below, so evidence from earlier runs stays out. Restart the application first if it is still running code from before your change.
 
-When Belfry is absent, configuration is invalid, the endpoint is unknown, or a
-target Service is not visible yet, read
-[setup and export](references/setup-and-export.md) completely before changing
-instrumentation.
+Done when the operation has run after `START`.
 
-Complete this step when the verified endpoint is recorded, `live` is `true`,
-and the health response establishes whether `writerReady` and `readsAvailable`
-permit the next operation.
+## 2. Confirm that its evidence arrived
 
-## 2. Prove the telemetry handshake
+```sh
+belfry traces --service <name> --since "$START" --wait 15s
+```
 
-Before exercising the target, snapshot `GET /api/ingestion/stats`. Run one
-recognizable operation, flush the enabled exporters, and request the statistics
-again. Then list Services over the same time window.
+`belfry services` lists the names. Applications send telemetry in batches, so `--wait` allows for the delay. Exit code 3 means nothing arrived: that is **missing evidence**, whatever the application itself returned. Go to [Missing evidence](#missing-evidence).
 
-Before the bounded Service request, read
-[the Query API reference](references/query-api.md) completely for time
-construction, required fields, and cursor rules.
+Done when a trace of your own operation is listed.
 
-For every enabled signal:
+## 3. Read the evidence
 
-- its accepted-record counter increased;
-- rejected/decode counters did not unexpectedly increase;
-- the exact Service identity `(namespace, name, environment)` appeared.
+```sh
+belfry errors --service <name> --since "$START"
+belfry logs --service <name> --severity warn --since "$START"
+belfry trace <trace-id>
+```
 
-When a counter or Service does not move, read
-[troubleshooting](references/troubleshooting.md) completely and locate the
-break before searching wider.
+Read all three, even when the first is empty. Applications often handle a failure and answer normally, which leaves only a warning in the logs. `belfry trace` shows the failing spans with their exceptions, the span tree, and the logs written during the trace. Follow a failure down to the deepest failing span: the ones above it usually only pass it on.
 
-Complete this step when every expected signal is committed and discoverable, or
-when the first broken layer is identified with health, counter, diagnostic, or
-exporter evidence.
+For a slow operation, start from `belfry traces --sort slowest`. In the span tree, the slow span is the deepest one that accounts for the time. Compare its duration with the total of its children, and open it with `belfry span` for the attributes that say which input was slow.
 
-## 3. Bound the investigation
+Done when you can name the span or log that shows the cause, or have read all three and found nothing wrong.
 
-Record the symptom, expected behavior, target Service, and the narrowest useful
-nanosecond window. Preserve exact IDs and timestamps from the failure. Prefer a
-known trace ID, span ID, log ID, operation, error text, or domain attribute over
-an unbounded text search.
+## 4. Report or fix
 
-Use [the Query API reference](references/query-api.md) for request payloads,
-search projections, and response semantics. Treat
-`{endpoint}/openapi.json` as authoritative when the running version differs
-from the reference.
+Say what the evidence shows and where: the Service, the operation, the trace ID, and the browser link that Belfry printed. Label anything the telemetry does not show, such as a cause you inferred from the code, as an inference.
 
-Complete this step when the endpoint, Service Filter, time bounds, and sharpest
-known identifier are explicit.
+After a fix, repeat from step 1 with a new `START`. The fix is confirmed when the same operation arrives again and steps 2 and 3 show no failure.
 
-## 4. Follow the evidence trail
+## Missing evidence
 
-Choose the entry point that matches the evidence:
+```sh
+belfry doctor --service <name> --since "$START"
+```
 
-- **Trace-first:** search traces, select an exact candidate, open its detail,
-  inspect the failing span, then load trace- or span-correlated logs.
-- **Log-first:** search logs, open each relevant log detail, then open its exact
-  trace and span when correlation IDs are present.
-- **Identity-first:** open a known trace, span, or log directly.
+It checks each step between the application and Belfry, and says what to do about the first broken one. Then check how the application is configured to export: its endpoint, protocol, and whether it flushes before it exits. To repair or add that connection, use the `belfry-setup` skill.
 
-For a trace, record its root operation, participating Services, active state,
-errors, structural warnings, and `spansTruncated`. Inspect error spans, events,
-links, attributes, resource, scope, and `logCount`. Use the dedicated span
-endpoint when trace detail is truncated or one span needs complete inspection.
+Report the broken step to the developer with the exact setting, its file, and its current value, even when you worked around it for one run. Until evidence arrives, the operation is unverified.
 
-For logs, distinguish exact correlation from temporal inference. A shared trace
-ID, and optionally span ID, is exact. Similar timestamps, text, or attributes
-without shared IDs are supporting evidence only.
+## What the output means
 
-Follow every page while `truncated` is `true`. Replay the identical endpoint,
-filters, bounds, limit, and sort with only `cursor` added; signed cursors cannot
-be reused with a changed query.
-
-Complete this step when one exact causal path is supported across trace, span,
-and logs, or every bounded candidate and correlation page is exhausted and the
-remaining absence is explicit.
-
-## 5. Report evidence
-
-Report:
-
-- Daemon endpoint and health gates;
-- query bounds, filters, sort, and exhausted pages;
-- Service identities;
-- trace, span, and log IDs with exact nanosecond timestamps;
-- ingestion diagnostics or counter deltas relevant to missing data;
-- observations, separately labelled hypotheses, and unresolved gaps.
-
-Complete the investigation only when every conclusion cites reported telemetry
-evidence or is explicitly marked as a hypothesis or unresolved.
+- **`…`**, "more available", or "not shown": the output was cut. It names the command that shows the rest.
+- **Still running**: a span has not ended. The operation is in progress, or the process stopped before finishing it.
+- **`missing-parent`, `orphan-span`, `multiple-roots`**: part of the trace was not received. Another Service may not export, or may not pass on the trace context.
+- **A log without a trace** is related to an operation only by its time and text, so call that link an inference.
+- **Two Services with the same name**: probably two checkouts of one project. Select yours in full, as `namespace/name@environment`.

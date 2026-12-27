@@ -12,6 +12,16 @@ Belfry starts one loopback-only Daemon, receives OTLP/HTTP at
 the browser Workspace. It is designed for local application development only;
 it is not a deployable observability server.
 
+Read telemetry from the terminal, or let a coding agent do it:
+
+```sh
+belfry traces --service checkout --since 2m --wait 10s
+belfry errors --since 5m
+belfry trace <trace-id>
+belfry doctor
+belfry skills install
+```
+
 Use `belfry web --no-open` to print the Workspace URL, `belfry daemon status
 --json` for scripts, and `belfry database stats` to inspect local storage.
 

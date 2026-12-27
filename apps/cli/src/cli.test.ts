@@ -51,6 +51,7 @@ const DaemonManagerTestService: DaemonManagerService = {
 	status: Effect.succeed({ state: "stopped" as const, message: "test Daemon is stopped" }),
 	withStoppedDaemonLock: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
 	start: Effect.die("Daemon start is not implemented in CLI unit tests"),
+	adoptAnyVersion: Effect.die("Daemon adoption is not implemented in CLI unit tests"),
 	stop: Effect.die("Daemon stop is not implemented in CLI unit tests"),
 	restart: Effect.die("Daemon restart is not implemented in CLI unit tests"),
 	serve: Effect.never,
@@ -182,7 +183,7 @@ describe("belfry CLI", () => {
 			const stdoutText = stdout.join("\n");
 
 			assert.include(stdoutText, "belfry <subcommand> [flags]");
-			assert.include(stdoutText, "Manage Belfry configuration");
+			assert.include(stdoutText, "Search the traces and logs your software sends");
 			assert.include(stdoutText, "config");
 			assert.include(stdoutText, "database");
 			assert.include(stdoutText, "version");

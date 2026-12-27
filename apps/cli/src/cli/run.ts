@@ -1,8 +1,41 @@
-import { Effect, Stdio } from "effect";
-import { Command } from "effect/cli";
+import { Console, Effect, identity, Stdio } from "effect";
+import { CliOutput, Command } from "effect/cli";
 
+import { jsonFailure, reportsJsonFailures } from "../runtime/failures.js";
 import { VERSION } from "../version.js";
-import { rootCommand } from "./root.js";
+import { commandCatalog, rootCommand } from "./root.js";
+
+/** Replaces the help text that a mistyped flag would print to standard output. */
+const jsonUsageErrors = (presenter: CliOutput.Presenter): CliOutput.Presenter => ({
+	present: (event) =>
+		event._tag === "InvalidInvocation"
+			? Console.error(
+					jsonFailure(
+						"invalid_argument",
+						event.errors.map(({ message }) => message).join(" "),
+						`${event.commandPath.join(" ")} --help`,
+					),
+				)
+			: presenter.present(event),
+});
+
+type CommandNode = {
+	readonly name: string;
+	readonly subcommands: ReadonlyArray<{ readonly commands: ReadonlyArray<CommandNode> }>;
+};
+
+/** Only the names of commands. The other arguments can be IDs, search text, and paths. */
+const commandPath = (args: ReadonlyArray<string>, commands: ReadonlyArray<CommandNode> = commandCatalog) => {
+	const path: Array<string> = [];
+	let candidates = commands;
+	for (const arg of args) {
+		const command = candidates.find(({ name }) => name === arg);
+		if (command === undefined) break;
+		path.push(command.name);
+		candidates = command.subcommands.flatMap((group) => group.commands);
+	}
+	return path;
+};
 
 const rootSpanNameFromArgs = (args: ReadonlyArray<string>): string => {
 	if (args.includes("--version") || args.includes("-v")) {
@@ -12,10 +45,7 @@ const rootSpanNameFromArgs = (args: ReadonlyArray<string>): string => {
 		return "belfry.cli.help";
 	}
 
-	const commandArgs = args.filter((arg) => !arg.startsWith("-"));
-	const command = commandArgs.length === 0 ? "web" : commandArgs.join(".");
-
-	return `belfry.cli.${command}`;
+	return `belfry.cli.${commandPath(args).join(".") || "web"}`;
 };
 
 const commandNameFromRootSpan = (spanName: string): string => spanName.replace("belfry.cli.", "").replaceAll(".", " ");
@@ -25,13 +55,12 @@ const traceCliRun = <E, R>(args: ReadonlyArray<string>, effect: Effect.Effect<vo
 		const spanName = rootSpanNameFromArgs(args);
 
 		return Effect.gen(function* () {
-			yield* Effect.logInfo("Belfry CLI command started", { args, version: VERSION });
+			yield* Effect.logInfo("Belfry CLI command started", { version: VERSION });
 			yield* effect;
 		}).pipe(
 			Effect.withSpan(spanName, {
 				attributes: {
 					"cli.command": commandNameFromRootSpan(spanName),
-					"belfry.cli.args": args.join(" "),
 					"belfry.cli.version": VERSION,
 				},
 			}),
@@ -47,7 +76,9 @@ export const runCliWithArgs = (args: ReadonlyArray<string>) => {
 		commandArgs,
 		Command.runWith(rootCommand, {
 			version: VERSION,
-		})(commandArgs),
+		})(commandArgs).pipe(
+			reportsJsonFailures(commandArgs) ? Effect.updateService(CliOutput.Presenter, jsonUsageErrors) : identity,
+		),
 	);
 };
 
