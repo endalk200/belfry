@@ -1,5 +1,19 @@
 # @belfry/cli
 
+## 0.2.0
+
+### Minor Changes
+
+- c267637: Read telemetry from the terminal, on your own or through a coding agent. `belfry services`, `errors`, `traces`, `trace`, `span`, `logs`, `log`, and `attributes` search and show what your applications sent, with `--wait` for telemetry that is still on its way and `--json` for scripts. `belfry doctor` finds out why telemetry is not arriving.
+  
+  `belfry skills install` adds two skills to Claude, Codex, or OpenCode: `belfry-setup` connects a project, and `belfry-debug` investigates with its telemetry. They replace the single `belfry-debug` skill.
+  
+  Searching traces by text now finds exception types and messages in telemetry received from this version on. An empty browser Workspace shows how to connect a first Service. A mistyped flag no longer prints a stack trace.
+
+### Patch Changes
+
+- e99bcfb: Report a crashed query worker right away as unavailable instead of a slow query. `belfry config validate` now rejects out-of-range values in the config file even when an environment variable overrides them. When the selected span is no longer in a trace, the browser Workspace selects the failed or root span instead of the first one.
+
 ## 0.1.6
 
 ### Patch Changes
