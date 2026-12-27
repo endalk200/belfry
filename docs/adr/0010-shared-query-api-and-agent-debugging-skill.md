@@ -1,6 +1,7 @@
 # Shared Query API and Agent Debugging Skill
 
 Status: Amended by [0011 Web Workspace as the Shipped Interactive Interface](./0011-web-workspace-as-shipped-interface.md)
+and [0012 CLI as the Agent Interface](./0012-cli-as-the-agent-interface.md)
 
 Belfry exposes one bounded, typed Query API for its terminal interface, web
 interface, scripts, and coding agents, with generated OpenAPI documentation.

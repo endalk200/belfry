@@ -43,8 +43,13 @@ clients inspect the Telemetry Store. All clients observe the same query and
 correlation semantics.
 _Avoid_: UI API, agent API, raw SQL API
 
+**Setup Skill**:
+Instructions, versioned with Belfry, that teach a coding agent to connect a
+project's own instrumentation to Belfry and prove its telemetry arrives. How the
+project is instrumented remains the project's decision.
+_Avoid_: Instrumentation guide, framework integration
+
 **Debugging Skill**:
-Repository-owned instructions under `skills/` that teach coding agents to
-set up Belfry, export and verify local telemetry, and debug software using
-correlated evidence from the Query API.
+Instructions, versioned with Belfry, that teach a coding agent to investigate a
+connected project's behavior using correlated evidence from the Telemetry Store.
 _Avoid_: MCP server, AI telemetry integration
