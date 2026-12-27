@@ -16,7 +16,7 @@ An instrumented Service exports traces and logs to Belfry over OTLP/HTTP, and th
 
 - Point an OpenTelemetry SDK's OTLP/HTTP exporter at the Daemon.
 - Send a `POST` request to `/v1/traces` or `/v1/logs`.
-- Choose `Ingestion diagnostics` under an empty result, once the Store holds some telemetry.
+- Choose `Ingestion diagnostics` under an empty trace or log search, once the Store holds some telemetry.
 
 ## Driving it with verify.ts
 
@@ -105,7 +105,7 @@ Preconditions:
 
 ## Gotchas
 
-- `Waiting for your first Service` appears only while the Store is empty. Once anything is stored, an empty list reads `No traces in this time range` instead, and only that one links to `Ingestion diagnostics`.
+- `Waiting for your first Service` appears only while the Store is empty. Once anything is stored, an empty search reads `No traces in this time range` or `No logs in this time range` and links to `Ingestion diagnostics`. An empty list of a trace's or span's logs reads `No logs reference this trace` or `No logs reference this span`, without that link.
 - Sending the fixture twice replaces the trace but stores the log a second time. Launch a new run when a recipe counts logs.
 - Counters count spans and logs, not requests or traces.
 - A refused remote origin is not listed in diagnostics. Only payload and storage failures are.

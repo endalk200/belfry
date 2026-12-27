@@ -186,7 +186,7 @@ Preconditions:
 ## Gotchas
 
 - `--label "Search traces"` matches the form and its text box. Use `--role textbox`.
-- Text search matches a phrase in span names, status messages, event names, exception types and messages, and indexed attributes. It does not cover stack traces. Trace and span IDs have their own fields under `Filters`.
+- Trace text search matches a phrase in span names, status messages, event names, the types and messages of `exception` events, and indexed attributes. It does not cover the stack traces of those events. Log text search covers the whole body, so it can match a stack trace that was logged. Trace and span IDs have their own fields under `Filters`.
 - Attribute keys that look like identifiers or secrets, such as `order.id`, are not indexed, so filtering by them finds nothing. Fixture and `http.*` attributes work.
 - Results are capped at 100 traces and 200 logs. `aria-rowcount` is the loaded count, and a `+` after the number above the list marks more.
 - After 15 minutes the fixture leaves the default range. Select `Time range` `60` or `360`, or launch a new run.
