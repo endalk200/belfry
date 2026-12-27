@@ -1,107 +1,54 @@
 ---
 name: source-context
-description: Use when working with Effect or @effect/platform-node code. Resolve version-matched dependency source with opensrc before relying on memory, docs summaries, or generated examples.
+description: Fetch a dependency's source code to read its real implementation and tests. Use when docs or types don't explain a library's behavior, when debugging library internals, or when a claim needs evidence from the source.
 ---
 
-## Purpose
+# Source Context
 
-Use version-matched dependency source as the authority for Effect v4 beta behavior.
+Fetches dependency source code so agents can read implementations, not just types. Clones repositories at the correct version tag and caches them globally at `~/.opensrc/`.
 
-Training data and public examples may be stale. Before changing, debugging, or explaining code that depends on these packages, inspect the installed-version source, tests, and bundled docs where available.
+Read the source yourself when a handful of searches and file reads will answer the question. Use a subagent only for a large, independent investigation, such as tracing behavior across much of a library, where the raw source would crowd out the main thread.
 
-For anything beyond a quick one-file lookup, prefer running this work in a dedicated subagent.
-
-Use a dedicated subagent by default when you need to:
-
-- Inspect multiple files
-- Trace call paths across a library
-- Compare runtime code and tests
-- Verify edge-case behavior
-- Investigate version-specific behavior
-- Summarize findings without dumping raw source into the main thread
-
-Have the subagent:
-
-1. Resolve the correct source tree with `opensrc path ...`
-2. Inspect the fetched code with normal search and read tools
-3. Return only the relevant files, symbols, and conclusions
-
-Prompt the subagent with the full target and question, including any version or cwd constraints.
-
-## Packages Covered
-
-- `effect`
-- `@effect/platform-node`
-
-## Required Workflow
-
-1. Identify the workspace package that owns the code being changed.
-   Use the nearest `package.json` that declares the dependency.
-
-2. Resolve source paths with `opensrc` from that package directory:
-
-   ```sh
-   opensrc path --cwd <workspace-package-dir> effect @effect/platform-node
-   ```
-
-   Do not hardcode versions or cache paths in this skill.
-
-3. If only one dependency is relevant, resolve only that package:
-
-   ```sh
-   opensrc path --cwd <workspace-package-dir> effect
-   ```
-
-4. Search and inspect the resolved source with the agent's available code search and file-reading tools.
-   Prefer source, tests, examples, and bundled docs over memory.
-
-5. When making a recommendation or code change, ground it in what was found.
-   Reference the dependency file or test that supports the behavior when useful.
+Give the subagent the full target and question, including any version or cwd constraints. Have it resolve the source tree with `opensrc path ...` and return only the relevant files, symbols, and conclusions.
 
 ## Usage Examples
 
-Resolve all covered packages for code owned by `apps/cli`:
+```bash
+rg "parse" $(opensrc path zod)
+cat $(opensrc path zod)/src/types.ts
+find $(opensrc path zod) -name "*.test.ts"
+grep "parse" $(opensrc path zod)/src/types.ts
 
-```sh
-opensrc path --cwd apps/cli effect @effect/platform-node
+# Specific versions
+## opensrc path zod@3.22.0
+opensrc path pypi:flask@3.0.0
 ```
 
-NOTE: Make sure you use the correct path to the package.json containing the dependency or package you are interested in.
+`opensrc path <pkg>` prints the absolute path to downloaded source. Always prefer providing a version of the package to avoid unexpected behavior.
 
-Resolve and search one package:
+### Version Resolution
 
-```sh
-effect_src="$(opensrc path --cwd apps/cli effect)"
-# Search for the relevant symbol or behavior inside "$effect_src".
+For npm packages, `opensrc` can resolve the installed version from lockfiles such as `package-lock.json`, `bun.lock`, `pnpm-lock.yaml`, and `yarn.lock`. Use `--cwd` when the lockfiles are elsewhere in the project:
+
+```bash
+opensrc path zod --cwd /path/to/project/lock-file
 ```
 
-Fetch a specific version only when package-local lockfile resolution is unavailable or intentionally bypassed:
-
-```sh
-opensrc path effect@4.0.0-beta.67
-```
-
-## Important Notes
-
-- Do not run `opensrc path --cwd` from the repo root unless the root package declares the dependency. In a monorepo, the root may resolve the wrong version.
-- If `opensrc` fetches on cache miss and network access is blocked, request approval rather than guessing.
-- If source and local package types disagree with public docs, trust the installed-version source/types.
-
-## When to Use
+## When to Use This Skill
 
 Use it when you need to:
 
-- Modify code importing these packages
-- Debug runtime or type behavior involving these packages
 - Understand behavior that docs or types do not explain
-- Understand APIs, layers, services, runtime behavior, streams, tools, or devtools
-- Verify edge cases or beta-version behavior
-- Recommend patterns based on real implementations
+- Debug unexpected library behavior
+- Verify how a dependency handles edge cases
+- Learn from a real implementation instead of an API summary
+- Support a recommendation or fix with source-backed evidence
 
-## When Not to Use
+## When Not to Use It
 
 Do not fetch source for:
 
-- Simple setup or installation questions
-- Cases where local docs or types already answer the question
+- Simple API usage questions
+- Setup or installation questions
+- Cases where docs or types already answer the question
 - Broad research that does not require implementation details
