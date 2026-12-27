@@ -99,9 +99,13 @@ const startCommand = (directory: string): ReadonlyArray<string> => {
 	const block = [...readme.matchAll(/```(?:sh|bash|shell)\n(.*?)```/gsu)]
 		.map((match) => match[1] ?? "")
 		.find((text) => /\bapp\.py\b/u.test(text));
-	const lines = (block ?? ".venv/bin/python app.py").split("\n");
 	// The environment already exists, and creating it again would take longer than the check waits.
-	const start = lines.filter((line) => !/\bpip3? install\b|-m venv\b/u.test(line));
+	const start = (block ?? ".venv/bin/python app.py").split("\n").map((line) =>
+		line
+			.split("&&")
+			.filter((step) => !/\bpip3? install\b|-m venv\b/u.test(step))
+			.join("&&"),
+	);
 	return ["bash", "-c", start.join("\n")];
 };
 
