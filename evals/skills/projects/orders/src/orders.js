@@ -11,7 +11,7 @@ export const placeOrder = async ({ customer, items }) => {
 			),
 		);
 	}
-	const total = lines.reduce((sum, line) => sum + line.amount, 0);
+	const total = roundToCents(lines.reduce((sum, line) => sum + line.amount, 0));
 	const order = { id: crypto.randomUUID(), customer, lines, total };
 	log("info", "order placed", { "order.total": total, customer });
 	await withSpan("send receipt", { customer }, () => sendReceipt(order));
@@ -20,5 +20,7 @@ export const placeOrder = async ({ customer, items }) => {
 
 const priceLine = async (sku, quantity) => {
 	const product = await findProduct(sku);
-	return { sku, quantity, amount: Number((product.price * quantity).toFixed(2)) };
+	return { sku, quantity, amount: roundToCents(product.price * quantity) };
 };
+
+const roundToCents = (amount) => Number(amount.toFixed(2));

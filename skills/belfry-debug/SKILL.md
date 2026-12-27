@@ -10,22 +10,20 @@ Belfry stores the traces and logs that local applications send it. Read them as 
 
 `belfry errors --help` must work before you start. If the command is unknown, ask the developer to install the current CLI with `bun add --global @belfry/cli`. Every command documents its flags under `--help`.
 
-## 1. Run the operation
+## 1. Reproduce the operation
 
-Note the time, then run the operation in question against the running application:
+Run the operation yourself, even when the report is about something that already happened. Belfry only holds what ran on this machine, so a fresh run is usually the only evidence there is.
 
-```sh
-START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-```
+1. Start the application the way the project documents, unless it is already running your current code.
+2. Note the time: `date -u +%Y-%m-%dT%H:%M:%SZ`. This is `<start>` in every command below, and it keeps evidence from earlier runs out.
+3. Run the operation with the inputs from the report.
 
-Pass this time as `--since` to every command below, so evidence from earlier runs stays out. Restart the application first if it is still running code from before your change.
-
-Done when the operation has run after `START`.
+Done when the operation has run after `<start>`.
 
 ## 2. Confirm that its evidence arrived
 
 ```sh
-belfry traces --service <name> --since "$START" --wait 15s
+belfry traces --service <name> --since <start> --wait 15s
 ```
 
 `belfry services` lists the names. Applications send telemetry in batches, so `--wait` allows for the delay. Exit code 3 means nothing arrived: that is **missing evidence**, whatever the application itself returned. Go to [Missing evidence](#missing-evidence).
@@ -35,8 +33,8 @@ Done when a trace of your own operation is listed.
 ## 3. Read the evidence
 
 ```sh
-belfry errors --service <name> --since "$START"
-belfry logs --service <name> --severity warn --since "$START"
+belfry errors --service <name> --since <start>
+belfry logs --service <name> --severity warn --since <start>
 belfry trace <trace-id>
 ```
 
@@ -50,15 +48,15 @@ Done when you can name the span or log that shows the cause, or have read all th
 
 Say what the evidence shows and where: the Service, the operation, the trace ID, and the browser link that Belfry printed. Label anything the telemetry does not show, such as a cause you inferred from the code, as an inference.
 
-After a fix, repeat from step 1 with a new `START`. The fix is confirmed when the same operation arrives again and steps 2 and 3 show no failure.
+After a fix, repeat from step 1 with a new `<start>`. The fix is confirmed when the same operation arrives again and steps 2 and 3 show no failure.
 
 ## Missing evidence
 
 ```sh
-belfry doctor --service <name> --since "$START"
+belfry doctor --service <name> --since <start>
 ```
 
-It checks each step between the application and Belfry, and says what to do about the first broken one. Then check how the application is configured to export: its endpoint, protocol, and whether it flushes before it exits. To repair or add that connection, use the `belfry-setup` skill.
+First make sure that you ran the operation after `<start>`. Then `doctor` checks each step between the application and Belfry, and says what to do about the first broken one. Also check how the application is configured to export: its endpoint, protocol, and whether it flushes before it exits. To repair or add that connection, use the `belfry-setup` skill.
 
 Report the broken step to the developer with the exact setting, its file, and its current value, even when you worked around it for one run. Until evidence arrives, the operation is unverified.
 
