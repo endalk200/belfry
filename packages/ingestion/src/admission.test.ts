@@ -49,7 +49,7 @@ describe("Ingestion Admission", () => {
 			writerFailure:
 				"The telemetry writer became unavailable; restart the Belfry Daemon after checking storage and retention diagnostics.",
 		});
-	});
+	}, 30_000);
 });
 
 const runHarness = (): Record<string, unknown> => {

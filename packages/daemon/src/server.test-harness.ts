@@ -341,21 +341,23 @@ const result = await Effect.runPromise(
 					}),
 				}),
 			);
-			// Rejection diagnostics are persisted asynchronously so error responses stay fast under load.
-			yield* Effect.sleep(50);
-			const ingestionStatsResponse = yield* Effect.promise(() => fetch(`${daemon.endpoint}/api/ingestion/stats`));
-			const ingestionStatsBody = yield* Effect.promise(() => ingestionStatsResponse.text());
-			if (ingestionStatsBody === "") {
-				throw new Error(`Ingestion stats returned ${ingestionStatsResponse.status} with an empty body.`);
-			}
-			const ingestionStats = JSON.parse(ingestionStatsBody) as {
-				rejectedRequests: string;
-				decodeErrors: string;
-				droppedDiagnostics: string;
-				writeLatencyP95Ms: number;
-			};
-			if (ingestionStats === null) {
-				throw new Error(`Ingestion stats returned ${ingestionStatsResponse.status}: ${ingestionStatsBody}`);
+			// Rejection diagnostics are persisted asynchronously so error responses stay fast under load. Wait for the last
+			// of the four instead of for a fixed time, which a busy machine can exceed.
+			const readIngestionStats = Effect.promise(async () => {
+				const response = await fetch(`${daemon.endpoint}/api/ingestion/stats`);
+				const body = await response.text();
+				if (body === "") throw new Error(`Ingestion stats returned ${response.status} with an empty body.`);
+				return JSON.parse(body) as {
+					rejectedRequests: string;
+					decodeErrors: string;
+					droppedDiagnostics: string;
+					writeLatencyP95Ms: number;
+				};
+			});
+			let ingestionStats = yield* readIngestionStats;
+			for (let attempt = 0; attempt < 100 && Number(ingestionStats.rejectedRequests) < 4; attempt += 1) {
+				yield* Effect.sleep(50);
+				ingestionStats = yield* readIngestionStats;
 			}
 			const diagnosticToNs = BigInt(Date.now()) * 1_000_000n;
 			const diagnosticFromNs = diagnosticToNs - 60_000_000_000n;
