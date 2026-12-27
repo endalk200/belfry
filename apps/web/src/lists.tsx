@@ -1,5 +1,5 @@
 import { formatNanoseconds, formatService, type WorkspaceAction, type WorkspaceState } from "@belfry/workspace";
-import { ChevronRight, CircleAlert, SearchX } from "lucide-react";
+import { ChevronRight, CircleAlert, RadioTower, SearchX } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { countAdvancedFilters } from "./advanced-filters.js";
 import { describeResult, localTime, type Result, ServiceName, Severity, Timestamp } from "./telemetry.js";
@@ -273,15 +273,45 @@ function ActivityChart({
 	);
 }
 
+/** Shown until the first telemetry arrives. The Workspace keeps refreshing, so it is replaced on its own. */
+function FirstService({ endpoint }: { endpoint: string }) {
+	return (
+		<div className="empty-state first-service">
+			<RadioTower />
+			<h2>Waiting for your first Service</h2>
+			<p>Start your application with these settings. Its traces and logs appear here as they arrive.</p>
+			<pre>
+				{[
+					"OTEL_SERVICE_NAME=my-service",
+					`OTEL_EXPORTER_OTLP_ENDPOINT=${endpoint}`,
+					"OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf",
+				].join("\n")}
+			</pre>
+			<dl>
+				<dt>No OpenTelemetry yet?</dt>
+				<dd>
+					Run <code>belfry skills install</code>, then ask your coding agent to connect the project to Belfry.
+				</dd>
+				<dt>Nothing arriving?</dt>
+				<dd>
+					Run <code>belfry doctor</code> to find out why.
+				</dd>
+			</dl>
+		</div>
+	);
+}
+
 export function EmptyResults({
 	workspace,
 	endpoint,
+	storeEmpty,
 	maxRangeMinutes,
 	onRange,
 	onClear,
 }: {
 	workspace: WorkspaceState;
 	endpoint: string;
+	storeEmpty: boolean;
 	maxRangeMinutes: number;
 	onRange: (minutes: number) => void;
 	onClear: () => void;
@@ -291,6 +321,7 @@ export function EmptyResults({
 	const minutes = Number(toNs - fromNs) / 60_000_000_000;
 	const wider = [60, 360, 1440].find((range) => range > minutes && range <= maxRangeMinutes);
 	const filtered = serviceFilter.length > 0 || text !== undefined || countAdvancedFilters(workspace) > 0;
+	if (storeEmpty) return <FirstService endpoint={endpoint} />;
 	return (
 		<div className="empty-state">
 			<SearchX />

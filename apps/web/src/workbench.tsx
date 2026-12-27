@@ -15,7 +15,7 @@ export type TelemetryWorkbenchProps = {
 };
 
 export function TelemetryWorkbench({ session, endpoint, maxRangeMinutes }: TelemetryWorkbenchProps) {
-	const { error, log, phase, results, services, trace, workspace } = useSyncExternalStore(
+	const { error, log, phase, results, services, storeEmpty, trace, workspace } = useSyncExternalStore(
 		session.subscribe,
 		session.snapshot,
 	);
@@ -159,6 +159,7 @@ export function TelemetryWorkbench({ session, endpoint, maxRangeMinutes }: Telem
 						<EmptyResults
 							workspace={workspace}
 							endpoint={endpoint}
+							storeEmpty={storeEmpty}
 							onRange={changeRange}
 							maxRangeMinutes={maxRangeMinutes}
 							onClear={clearFilters}

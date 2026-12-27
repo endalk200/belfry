@@ -38,6 +38,8 @@ export type WorkspaceSnapshot = {
 	/** Explains the last failed refresh. Empty once a refresh succeeds. */
 	readonly error: string;
 	readonly services: ReadonlyArray<ServiceSummary>;
+	/** Whether Belfry has no telemetry at all, as opposed to none in the current range. */
+	readonly storeEmpty: boolean;
 	readonly results: WorkspaceResults;
 	readonly trace?:
 		| WorkspaceSelection<{
@@ -91,8 +93,8 @@ export const makeWorkspaceSession = ({
 	maxLookbackMinutes = 10_080,
 }: WorkspaceSessionOptions): WorkspaceSession => {
 	const fallback = initialWorkspaceState(undefined, defaultRangeMinutes, maxResults);
-	const restore = () =>
-		workspaceFromUrl(host.url(), fallback, { maxLookbackNs: BigInt(maxLookbackMinutes) * 60_000_000_000n });
+	const maxLookbackNs = BigInt(maxLookbackMinutes) * 60_000_000_000n;
+	const restore = () => workspaceFromUrl(host.url(), fallback, { maxLookbackNs });
 
 	const listeners = new Set<() => void>();
 	// Each signal keeps its results, so going back shows the previous list while it refreshes.
@@ -105,6 +107,8 @@ export const makeWorkspaceSession = ({
 	let traceRequest: AbortController | undefined;
 	let logRequest: AbortController | undefined;
 	let traceLoadedAt = 0;
+	/** Unknown until the retained history has been checked. */
+	let telemetryReceived: boolean | undefined;
 
 	const restored = restore();
 	let current: WorkspaceSnapshot = {
@@ -112,6 +116,7 @@ export const makeWorkspaceSession = ({
 		phase: "loading",
 		error: "",
 		services: [],
+		storeEmpty: false,
 		results: results[restored.signal],
 		trace: activeTraceId(restored) === undefined ? undefined : { status: "loading" },
 		log: restored.selectedLogId === undefined ? undefined : { status: "loading" },
@@ -180,7 +185,10 @@ export const makeWorkspaceSession = ({
 			if (services !== undefined) {
 				servicesLoaded.rangeKey = rangeKey;
 				servicesLoaded.at = Date.now();
-				update({ services: services.items });
+				if (services.items.length > 0) telemetryReceived = true;
+				else if (!telemetryReceived) telemetryReceived = await holdsTelemetry(dataSource, signal);
+				if (signal.aborted) return;
+				update({ services: services.items, storeEmpty: telemetryReceived === false });
 			}
 			if (loaded.signal === "traces") results.traces = loaded;
 			else results.logs = loaded;
@@ -205,6 +213,16 @@ export const makeWorkspaceSession = ({
 			});
 		}
 		publish();
+	};
+
+	/** Leaves the answer as it was when the check fails, so that the next refresh asks again. */
+	const holdsTelemetry = async (source: WorkspaceDataSource, signal: AbortSignal): Promise<boolean | undefined> => {
+		const nowNs = BigInt(Date.now()) * 1_000_000n;
+		try {
+			return (await source.listServices(nowNs - maxLookbackNs, nowNs, { signal })).items.length > 0;
+		} catch {
+			return telemetryReceived;
+		}
 	};
 
 	const selectTrace = () => {

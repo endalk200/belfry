@@ -634,6 +634,32 @@ svg {
 	height: 26px;
 	width: 26px;
 }
+.first-service {
+	justify-items: stretch;
+	max-width: 34rem;
+	margin-inline: auto;
+	text-align: start;
+}
+.first-service pre {
+	overflow-x: auto;
+	padding: 14px 16px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface);
+	color: var(--text);
+	overflow-wrap: normal;
+}
+.first-service dl {
+	display: grid;
+	gap: 4px;
+}
+.first-service dt {
+	color: var(--text);
+	font-weight: 500;
+}
+.first-service dd {
+	margin: 0 0 10px;
+}
 .spinner {
 	height: 20px;
 	width: 20px;
