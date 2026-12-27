@@ -14,7 +14,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
@@ -42,7 +42,26 @@ const environmentFor = (name: string, port: number): Environment => ({
 	BELFRY_STATE_DIRECTORY: join(root, name, "state"),
 });
 
-const run = (args: ReadonlyArray<string>, env: Environment, cwd = root): Promise<Outcome> =>
+/** Other packages' tests share this machine and have deadlines, so only a few of these processes run at a time. */
+const maxProcesses = Math.max(2, Math.floor(availableParallelism() / 3));
+const queue: Array<() => void> = [];
+let running = 0;
+
+const run = async (args: ReadonlyArray<string>, env: Environment, cwd = root): Promise<Outcome> => {
+	// A command that waits is idle, and what it waits for may need the place it would take.
+	if (args.includes("--wait")) return start(args, env, cwd);
+	if (running >= maxProcesses) await new Promise<void>((resolve) => queue.push(resolve));
+	else running += 1;
+	try {
+		return await start(args, env, cwd);
+	} finally {
+		const next = queue.shift();
+		if (next === undefined) running -= 1;
+		else next();
+	}
+};
+
+const start = (args: ReadonlyArray<string>, env: Environment, cwd: string): Promise<Outcome> =>
 	new Promise((resolve, reject) => {
 		const child = spawn("bun", ["--conditions=development", "run", entry, ...args], {
 			cwd,
