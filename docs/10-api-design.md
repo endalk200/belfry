@@ -16,6 +16,7 @@ encoding, tagged errors, the typed client, and generated OpenAPI.
 | `GET` | `/api/traces/:traceId/spans/:spanId` | Complete span |
 | `POST` | `/api/logs/search` | Filtered, paginated log summaries |
 | `GET` | `/api/logs/:logId` | Complete log |
+| `POST` | `/api/errors/search` | Failures grouped by Service and message |
 | `POST` | `/api/facets` | Bounded filter values/counts |
 | `GET` | `/api/ingestion/stats` | Accepted/rejected counts, latency, queue, retention |
 | `GET` | `/api/ingestion/diagnostics` | Persisted bounded diagnostics |

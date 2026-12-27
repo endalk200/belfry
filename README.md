@@ -50,12 +50,56 @@ The browser Workspace provides:
 - URL-addressable Workspace state, bounded pagination, and live refresh;
 - ingestion health, diagnostics, a typed Query API, and `/openapi.json`.
 
+## Read telemetry from the terminal
+
+```sh
+belfry services                                   # what is sending telemetry
+belfry traces --service checkout --since 2m --wait 10s
+belfry errors --since 5m                          # failures, grouped by message
+belfry trace <trace-id>                           # failing spans, span tree, and logs
+belfry logs --severity warn --text "card declined"
+belfry span <trace-id> <span-id>                  # one span in full
+belfry log <log-id>                               # one log in full
+belfry attributes http.route                      # what can be filtered
+```
+
+`--since` and `--until` take a duration before now (`5m`) or an ISO 8601 time.
+`--service` takes a name, `namespace/name`, or `namespace/name@environment`.
+Each command explains its flags with `--help`.
+
+Applications send telemetry in batches, so an immediate search can come back
+empty. `--wait` allows for that. An empty result says what was searched and when
+each Service last sent anything, so missing telemetry does not look like success.
+
+For scripts, `--json` prints the exact Query API response on standard output.
+Notices and errors go to standard error. The exit code is `0` when the query ran,
+`3` when `--wait` timed out, and `1` for any other failure.
+
+If telemetry is not arriving, `belfry doctor` finds the broken step. Add
+`--service <name>` to check one application.
+
 ## Use Belfry with coding agents
 
-The repository-owned [Belfry skill](skills/belfry-debug/SKILL.md) teaches coding
-agents how to start or discover the Daemon, configure OTLP trace and log export,
-verify ingestion, search bounded telemetry, follow trace/span/log correlations,
-and report evidence separately from hypotheses.
+Two skills teach coding agents to use these commands:
+
+- [`belfry-setup`](skills/belfry-setup/SKILL.md) connects a project to Belfry and
+  proves that its telemetry arrives. How the project is instrumented stays the
+  project's choice.
+- [`belfry-debug`](skills/belfry-debug/SKILL.md) checks changes and investigates
+  failures with the telemetry that the application recorded.
+
+```sh
+belfry skills install                             # asks which agents, and where
+belfry skills install --agent claude --project
+belfry skills install --agent codex --agent opencode --global
+belfry skills install --directory ~/dotfiles/.agents/skills
+belfry skills update                              # after upgrading Belfry
+```
+
+The installed copies match your Belfry version. Existing links are followed, and
+copies you edited are kept unless you add `--force`. You can also install them
+with `npx skills add endalk200/belfry`, which takes the latest version from this
+repository.
 
 ## Operate the local Daemon
 
