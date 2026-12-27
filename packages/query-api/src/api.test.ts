@@ -111,6 +111,7 @@ describe("Belfry Query API contract", () => {
 		assert.include(paths, "/api/traces/{traceId}/logs");
 		assert.include(paths, "/api/logs/search");
 		assert.include(paths, "/api/logs/{logId}");
+		assert.include(paths, "/api/errors/search");
 		assert.include(paths, "/api/facets");
 		assert.include(paths, "/api/ingestion/stats");
 		assert.include(paths, "/api/ingestion/diagnostics");

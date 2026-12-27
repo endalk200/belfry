@@ -16,6 +16,7 @@ export type QueryReaderService = Pick<
 	| "listTraceLogs"
 	| "searchLogs"
 	| "getLog"
+	| "searchErrors"
 	| "listServices"
 	| "listDiagnostics"
 	| "facets"
@@ -27,6 +28,7 @@ type TraceDetail = EffectSuccess<ReturnType<QueryReaderService["getTrace"]>>;
 type SpanDetail = EffectSuccess<ReturnType<QueryReaderService["getSpan"]>>;
 type LogPage = EffectSuccess<ReturnType<QueryReaderService["searchLogs"]>>;
 type LogDetail = EffectSuccess<ReturnType<QueryReaderService["getLog"]>>;
+type ErrorGroups = EffectSuccess<ReturnType<QueryReaderService["searchErrors"]>>;
 type ServicePage = EffectSuccess<ReturnType<QueryReaderService["listServices"]>>;
 type DiagnosticPage = EffectSuccess<ReturnType<QueryReaderService["listDiagnostics"]>>;
 type Facets = EffectSuccess<ReturnType<QueryReaderService["facets"]>>;
@@ -122,6 +124,13 @@ export const openQueryReader = (
 				call({ _tag: "get-log", id: crypto.randomUUID(), logId }).pipe(
 					Effect.flatMap((response) => expectDetailResponse<LogDetail>(response, "log-detail")),
 				),
+			searchErrors: (query, cursor) =>
+				call({
+					_tag: "search-errors",
+					id: crypto.randomUUID(),
+					query,
+					...(cursor === undefined ? {} : { cursor }),
+				}).pipe(Effect.flatMap((response) => expectListResponse<ErrorGroups>(response, "error-groups"))),
 			listServices: (range, limit, cursor) =>
 				call({
 					_tag: "list-services",

@@ -753,6 +753,155 @@ const busyWrite = Effect.scoped(
 	}),
 );
 
+const exceptionEvent = (type: string, message: string): SpanDetail["events"][number] => ({
+	name: "exception",
+	timeNs: 1_400n,
+	attributes: {
+		"exception.type": { type: "string", value: type },
+		"exception.message": { type: "string", value: message },
+		"exception.stacktrace": { type: "string", value: "at chargeCard (payments.ts:42)" },
+	},
+});
+
+const failureGroups = Effect.scoped(
+	Effect.gen(function* () {
+		const storage = yield* openTelemetryStorage({ databasePath: isolatedDatabase() });
+		const other = { namespace: "shop", name: "inventory", environment: "test" } as const;
+		yield* storage.write({
+			signal: "traces",
+			spans: [
+				makeSpan({
+					traceId: id32(1),
+					startTimeNs: 1_000n,
+					status: { code: 2, message: "wrapper failed" },
+					events: [
+						exceptionEvent("Retry", "first attempt"),
+						exceptionEvent("CardError", "card declined\nretry"),
+					],
+				}),
+				makeSpan({ traceId: id32(2), startTimeNs: 2_000n, status: { code: 2, message: "card declined" } }),
+				makeSpan({
+					traceId: id32(3),
+					startTimeNs: 3_000n,
+					name: "reserve",
+					service: other,
+					status: { code: 2 },
+				}),
+				makeSpan({
+					traceId: id32(4),
+					startTimeNs: 9_000n,
+					status: { code: 0 },
+					events: [exceptionEvent("Handled", "ignored")],
+				}),
+			],
+		});
+		yield* storage.write({
+			signal: "logs",
+			logs: [
+				makeLog({
+					timestampNs: 4_000n,
+					severityNumber: 17,
+					traceId: undefined,
+					spanId: undefined,
+					body: { type: "string", value: "card declined" },
+				}),
+				makeLog({
+					timestampNs: 5_000n,
+					severityNumber: 21,
+					service: other,
+					traceId: id32(3),
+					body: { type: "string", value: "request failed" },
+					attributes: { "exception.message": { type: "string", value: "database offline" } },
+				}),
+				makeLog({ timestampNs: 6_000n, severityNumber: 13, body: { type: "string", value: "only a warning" } }),
+			],
+		});
+		const range = { fromNs: 0n, toNs: 10_000n, services: [] };
+		const all = yield* storage.searchErrors({ ...range, limit: 10 });
+		const first = yield* storage.searchErrors({ ...range, limit: 2 });
+		const second = yield* storage.searchErrors(
+			{ ...range, limit: 2 },
+			first.lastPosition === undefined ? undefined : { sort: "newest", ...first.lastPosition },
+		);
+		const filtered = yield* storage.searchErrors({ ...range, services: [other], limit: 10 });
+		const search = (text: string) =>
+			storage
+				.searchTraces({ ...range, attributes: [], sort: "newest", limit: 10, text })
+				.pipe(Effect.map(({ items }) => items.map(({ traceId: id }) => id)));
+		return {
+			groups: all.page.items.map((group) => ({
+				service: group.service.name,
+				message: group.message,
+				exceptionType: group.exceptionType,
+				counts: [group.spanCount, group.logCount, group.traceCount],
+				seen: [group.firstSeenNs.toString(), group.lastSeenNs.toString()],
+				latest: { ...group.latest, timeNs: group.latest.timeNs.toString() },
+			})),
+			pages: [first, second].map(({ page }) => ({
+				messages: page.items.map(({ message }) => message),
+				truncated: page.truncated,
+			})),
+			filtered: filtered.page.items.map(({ message }) => message),
+			byExceptionMessage: yield* search("card declined retry"),
+			byExceptionType: yield* search("Handled"),
+			byStackTrace: yield* search("chargeCard"),
+		};
+	}),
+);
+
+/** Builds a Store the way Belfry 0.1.6 left it, then opens it with the current migrations. */
+const upgradeFailures = Effect.gen(function* () {
+	const databasePath = isolatedDatabase();
+	yield* Effect.scoped(
+		Effect.gen(function* () {
+			const storage = yield* openTelemetryStorage({ databasePath });
+			yield* storage.write({
+				signal: "traces",
+				spans: [
+					makeSpan({
+						traceId: id32(1),
+						startTimeNs: 1_000n,
+						status: { code: 2, message: `\n old failure\r\nat line 2` },
+					}),
+					makeSpan({ traceId: id32(2), startTimeNs: 2_000n, name: "old operation", status: { code: 2 } }),
+				],
+			});
+			yield* storage.write({
+				signal: "logs",
+				logs: [
+					makeLog({
+						timestampNs: 3_000n,
+						severityNumber: 17,
+						body: { type: "string", value: "old log failure\nsecond line" },
+					}),
+				],
+			});
+		}),
+	);
+	const database = new Database(databasePath);
+	for (const statement of [
+		"DROP INDEX spans_failure_idx",
+		"DROP INDEX logs_failure_idx",
+		"ALTER TABLE spans DROP COLUMN failure_message",
+		"ALTER TABLE spans DROP COLUMN exception_type",
+		"ALTER TABLE logs DROP COLUMN failure_message",
+		"ALTER TABLE logs DROP COLUMN exception_type",
+		"DELETE FROM belfry_migrations WHERE migration_id = 2",
+	])
+		database.run(statement);
+	database.close();
+	return yield* Effect.scoped(
+		Effect.gen(function* () {
+			const storage = yield* openTelemetryStorage({ databasePath });
+			const { page } = yield* storage.searchErrors({ fromNs: 0n, toNs: 10_000n, services: [], limit: 10 });
+			return {
+				schemaVersion: (yield* storage.information).schemaVersion,
+				messages: page.items.map(({ message }) => message),
+			};
+		}),
+	);
+});
+
 const scenario = process.argv[2];
 const result =
 	scenario === "span-upsert"
@@ -785,13 +934,17 @@ const result =
 															? await Effect.runPromise(boundedProjectionPolicy)
 															: scenario === "failure-code"
 																? await Effect.runPromise(failureCode)
-																: scenario === "busy-write"
-																	? await Effect.runPromise(busyWrite)
-																	: (() => {
-																			throw new Error(
-																				`Unknown storage test scenario: ${scenario}`,
-																			);
-																		})();
+																: scenario === "failure-groups"
+																	? await Effect.runPromise(failureGroups)
+																	: scenario === "upgrade-failures"
+																		? await Effect.runPromise(upgradeFailures)
+																		: scenario === "busy-write"
+																			? await Effect.runPromise(busyWrite)
+																			: (() => {
+																					throw new Error(
+																						`Unknown storage test scenario: ${scenario}`,
+																					);
+																				})();
 console.log(`BELFRY_TEST_RESULT=${JSON.stringify(result)}`);
 
 function isolatedDatabase() {

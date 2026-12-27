@@ -119,6 +119,16 @@ async function main() {
 					}),
 				queryRepetitions,
 			),
+			errors: await measureRepeated(
+				() =>
+					postJson(`${endpoint}/api/errors/search`, {
+						fromNs: queryFromNs.toString(),
+						toNs: queryToNs.toString(),
+						services: [],
+						limit: 100,
+					}),
+				queryRepetitions,
+			),
 			logText: await measureRepeated(
 				() =>
 					postJson(`${endpoint}/api/logs/search`, {

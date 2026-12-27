@@ -17,6 +17,8 @@ export const MAX_QUERY_TEXT_LENGTH = 4_096;
 export const MAX_ATTRIBUTE_KEY_LENGTH = 512;
 export const MAX_SERVICE_FILTERS = 100;
 export const MAX_ATTRIBUTE_FILTERS = 32;
+export const MAX_FACET_PREFIX_LENGTH = 512;
+export const MAX_CURSOR_LENGTH = 2_048;
 
 export const BoundedLimitSchema = Schema.Number.check(
 	Schema.isInt(),
@@ -45,7 +47,7 @@ export type TimeRange = typeof TimeRangeSchema.Type;
 export const PagedTimeRangeQuerySchema = Schema.Struct({
 	...TimeRangeSchema.fields,
 	limit: BoundedLimitSchema,
-	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(2_048))),
+	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(MAX_CURSOR_LENGTH))),
 })
 	.check(TimeRangeFilter)
 	.annotate({ identifier: "PagedTimeRangeQuery" });
@@ -65,7 +67,7 @@ export const TraceSearchRequestSchema = Schema.Struct({
 	attributes: AttributeFiltersSchema,
 	sort: Schema.Literals(["newest", "oldest", "slowest"]),
 	limit: BoundedLimitSchema,
-	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(2_048))),
+	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(MAX_CURSOR_LENGTH))),
 })
 	.check(TimeRangeFilter)
 	.check(
@@ -97,7 +99,7 @@ export const LogSearchRequestSchema = Schema.Struct({
 	attributes: AttributeFiltersSchema,
 	sort: Schema.Literals(["newest", "oldest"]),
 	limit: BoundedLimitSchema,
-	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(2_048))),
+	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(MAX_CURSOR_LENGTH))),
 })
 	.check(TimeRangeFilter)
 	.check(
@@ -146,15 +148,46 @@ export const ServiceSummarySchema = Schema.Struct({
 export type ServiceSummary = typeof ServiceSummarySchema.Type;
 export const ServicePageSchema = pageSchema(ServiceSummarySchema, "ServicePage");
 
+export const ErrorSearchRequestSchema = Schema.Struct({
+	...TimeRangeSchema.fields,
+	services: ServiceFilterSchema,
+	limit: BoundedLimitSchema,
+	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(MAX_CURSOR_LENGTH))),
+})
+	.check(TimeRangeFilter)
+	.annotate({ identifier: "ErrorSearchRequest" });
+export type ErrorSearchQuery = typeof ErrorSearchRequestSchema.Type;
+
+/** Failing spans and logs of one Service that report the same message. */
+export const ErrorGroupSchema = Schema.Struct({
+	service: ServiceIdentitySchema,
+	message: Schema.String,
+	exceptionType: Schema.optional(Schema.String),
+	spanCount: Schema.Number,
+	logCount: Schema.Number,
+	traceCount: Schema.Number,
+	firstSeenNs: NanosecondsSchema,
+	lastSeenNs: NanosecondsSchema,
+	/** The most recent failure that belongs to a trace, or the most recent failure when none does. */
+	latest: Schema.Struct({
+		timeNs: NanosecondsSchema,
+		traceId: Schema.optional(TraceIdSchema),
+		spanId: Schema.optional(SpanIdSchema),
+		logId: Schema.optional(Schema.String),
+	}),
+}).annotate({ identifier: "ErrorGroup" });
+export type ErrorGroup = typeof ErrorGroupSchema.Type;
+export const ErrorGroupPageSchema = pageSchema(ErrorGroupSchema, "ErrorGroupPage");
+
 export const FacetRequestSchema = Schema.Struct({
 	...TimeRangeSchema.fields,
 	signal: Schema.Literals(["traces", "logs"]),
 	kind: Schema.Literals(["service", "operation", "severity", "attribute-key", "attribute-value"]),
 	services: ServiceFilterSchema,
 	key: Schema.optional(AttributeKeySchema),
-	prefix: Schema.optional(Schema.String.check(Schema.isMaxLength(512))),
+	prefix: Schema.optional(Schema.String.check(Schema.isMaxLength(MAX_FACET_PREFIX_LENGTH))),
 	limit: Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 100 })),
-	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(2_048))),
+	cursor: Schema.optional(Schema.String.check(Schema.isMaxLength(MAX_CURSOR_LENGTH))),
 })
 	.check(TimeRangeFilter)
 	.check(

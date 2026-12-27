@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import type {
 	CursorPosition,
 	Diagnostic,
+	ErrorSearchQuery,
 	FacetRequestSchema,
 	Health,
 	IngestionStats,
@@ -20,6 +21,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { StorageFailure, StorageNotFound } from "./errors.js";
 import { buildFacetQuery } from "./facets.js";
+import { buildErrorGroupQuery } from "./failures.js";
 import { runMigrations } from "./migrations.js";
 import { decodeJson } from "./record-codec.js";
 import {
@@ -138,6 +140,7 @@ export const openTelemetryReader = (
 				listTraceLogs: storage.listTraceLogs,
 				searchLogs: storage.searchLogs,
 				getLog: storage.getLog,
+				searchErrors: storage.searchErrors,
 				listServices: storage.listServices,
 				listDiagnostics: storage.listDiagnostics,
 				facets: storage.facets,
@@ -497,6 +500,13 @@ const makeStorage = (
 		return mapStorageFailureExceptNotFound(operation, "Could not load the log.");
 	};
 
+	const searchErrors = (request: ErrorSearchQuery, cursor?: CursorPosition) =>
+		mapStorageFailure(
+			buildErrorGroupQuery(reader, request, cursor),
+			"read_failed",
+			"Could not group recorded failures.",
+		);
+
 	const listServices = (range: TimeRange, limit: number, cursor?: CursorPosition) => {
 		const boundedLimit = Math.max(1, Math.min(500, Math.trunc(limit)));
 		const operation = Effect.gen(function* () {
@@ -799,6 +809,7 @@ const makeStorage = (
 		listTraceLogs,
 		searchLogs,
 		getLog,
+		searchErrors,
 		listServices,
 		listDiagnostics,
 		facets,

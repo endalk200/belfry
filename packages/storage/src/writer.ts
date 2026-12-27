@@ -9,6 +9,7 @@ import {
 import { Effect } from "effect";
 import type { SqlClient as SqlClientType } from "effect/sql/SqlClient";
 
+import { type FailureProjection, logFailure, spanFailure } from "./failures.js";
 import {
 	type AttributeProjection,
 	anyValueText,
@@ -34,6 +35,7 @@ type PreparedIdentity = {
 type PreparedSpan = PreparedIdentity & {
 	readonly span: SpanDetail;
 	readonly detail: SpanDetail;
+	readonly failure: FailureProjection;
 	readonly projections: ReadonlyArray<AttributeProjection>;
 	readonly truncatedValues: number;
 };
@@ -42,6 +44,7 @@ type PreparedLog = PreparedIdentity & {
 	readonly id: string;
 	readonly log: LogWriteRecord;
 	readonly detail: LogDetail;
+	readonly failure: FailureProjection;
 	readonly projections: ReadonlyArray<AttributeProjection>;
 	readonly truncatedValues: number;
 };
@@ -75,6 +78,7 @@ export const writeSpans = (
 			return {
 				span,
 				detail: { ...span, filterableAttributeKeys: projections.map(({ key }) => key) },
+				failure: spanFailure(span),
 				projections,
 				truncatedValues: projected.truncatedValues + (projected.projections.length - projections.length),
 				resourceFingerprint: encodeJson(ResourceDetailSchema, span.resource),
@@ -107,9 +111,9 @@ export const writeSpans = (
 			client,
 			`INSERT INTO spans(
 				trace_id, span_id, parent_span_id, service_key, resource_id, scope_id, name, kind,
-				start_time_ns, end_time_ns, status_code, detail_json
+				start_time_ns, end_time_ns, status_code, detail_json, failure_message, exception_type
 			)`,
-			prepared.map(({ span, detail, resourceFingerprint, scopeFingerprint, serviceKey }) => [
+			prepared.map(({ span, detail, failure, resourceFingerprint, scopeFingerprint, serviceKey }) => [
 				span.traceId,
 				span.spanId,
 				span.parentSpanId ?? null,
@@ -122,6 +126,8 @@ export const writeSpans = (
 				span.endTimeNs ?? null,
 				span.status.code,
 				encodeDetailJson(SpanDetailSchema, detail),
+				failure.message,
+				failure.exceptionType,
 			]),
 			`ON CONFLICT(trace_id, span_id) DO UPDATE SET
 				parent_span_id = excluded.parent_span_id,
@@ -133,7 +139,9 @@ export const writeSpans = (
 				start_time_ns = excluded.start_time_ns,
 				end_time_ns = excluded.end_time_ns,
 				status_code = excluded.status_code,
-				detail_json = excluded.detail_json`,
+				detail_json = excluded.detail_json,
+				failure_message = excluded.failure_message,
+				exception_type = excluded.exception_type`,
 		);
 
 		const spanKeys = spans.map((span) => [span.traceId, span.spanId] as const);
@@ -206,6 +214,7 @@ export const writeLogs = (
 						truncated: bodyText.length > bodyPreview.length,
 						filterableAttributeKeys: projections.map(({ key }) => key),
 					},
+					failure: logFailure(normalizedLog),
 					projections,
 					truncatedValues:
 						projected.truncatedValues +
@@ -225,9 +234,10 @@ export const writeLogs = (
 			client,
 			`INSERT INTO logs(
 				log_id, timestamp_ns, observed_time_ns, service_key, resource_id, scope_id,
-				severity_number, severity_text, trace_id, span_id, body_preview, detail_json
+				severity_number, severity_text, trace_id, span_id, body_preview, detail_json,
+				failure_message, exception_type
 			)`,
-			prepared.map(({ id, log, detail, resourceFingerprint, scopeFingerprint, serviceKey }) => [
+			prepared.map(({ id, log, detail, failure, resourceFingerprint, scopeFingerprint, serviceKey }) => [
 				id,
 				log.timestampNs ?? null,
 				log.observedTimeNs ?? null,
@@ -240,6 +250,8 @@ export const writeLogs = (
 				log.spanId ?? null,
 				detail.bodyPreview,
 				encodeDetailJson(LogDetailSchema, detail),
+				failure.message,
+				failure.exceptionType,
 			]),
 		);
 		yield* executeRows(

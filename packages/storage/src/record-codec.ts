@@ -78,9 +78,17 @@ export const spanSearchText = (span: SpanDetail, projections: ReadonlyArray<Attr
 	[
 		span.name,
 		span.status.message ?? "",
-		span.events.map((event) => event.name).join(" "),
+		span.events.map(eventSearchText).join(" "),
 		projectionSearchText(projections),
 	].join(" ");
+
+/** An exception's text lives only in its event attributes. Its stack trace is left out: it is long and rarely searched. */
+const eventSearchText = ({ name, attributes }: SpanDetail["events"][number]): string =>
+	name === "exception"
+		? [name, attributes["exception.type"], attributes["exception.message"]]
+				.map((value) => (typeof value === "object" ? anyValueText(value) : (value ?? "")))
+				.join(" ")
+		: name;
 
 export const anyValueText = (value: OtlpAnyValue): string => {
 	switch (value.type) {

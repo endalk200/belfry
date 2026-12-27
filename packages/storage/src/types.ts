@@ -1,6 +1,8 @@
 import type {
 	CursorPosition,
 	DiagnosticPageSchema,
+	ErrorGroupPageSchema,
+	ErrorSearchQuery,
 	FacetPageSchema,
 	FacetRequestSchema,
 	Health,
@@ -84,6 +86,12 @@ export type RetentionResult = {
 	readonly needsMore: boolean;
 };
 
+export type ErrorGroupResult = {
+	readonly page: typeof ErrorGroupPageSchema.Type;
+	/** Where the next page starts. A group has no ID of its own, so this names its most recent record. */
+	readonly lastPosition?: Pick<CursorPosition, "timeNs" | "id"> | undefined;
+};
+
 export type TelemetryStorageService = {
 	readonly information: Effect.Effect<StorageInformation, import("./errors.js").StorageFailure>;
 	readonly write: (
@@ -116,6 +124,10 @@ export type TelemetryStorageService = {
 	readonly getLog: (
 		logId: string,
 	) => Effect.Effect<LogDetail, import("./errors.js").StorageFailure | import("./errors.js").StorageNotFound>;
+	readonly searchErrors: (
+		query: ErrorSearchQuery,
+		cursor?: CursorPosition,
+	) => Effect.Effect<ErrorGroupResult, import("./errors.js").StorageFailure>;
 	readonly listServices: (
 		range: TimeRange,
 		limit: number,
@@ -153,6 +165,7 @@ export type TelemetryReaderService = Pick<
 	| "listTraceLogs"
 	| "searchLogs"
 	| "getLog"
+	| "searchErrors"
 	| "listServices"
 	| "listDiagnostics"
 	| "facets"

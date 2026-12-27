@@ -1,6 +1,8 @@
 import {
 	BoundedLimitSchema,
 	DiagnosticPageSchema,
+	ErrorGroupPageSchema,
+	ErrorSearchRequestSchema,
 	FacetPageSchema,
 	FacetRequestSchema,
 	LogDetailSchema,
@@ -76,6 +78,13 @@ const GetLogRequestSchema = Schema.Struct({
 	logId: Schema.String,
 });
 
+const SearchErrorsRequestSchema = Schema.Struct({
+	_tag: Schema.Literal("search-errors"),
+	id: Schema.String,
+	query: ErrorSearchRequestSchema,
+	cursor: Schema.optional(CursorPositionSchema),
+});
+
 const ListServicesRequestSchema = Schema.Struct({
 	_tag: Schema.Literal("list-services"),
 	id: Schema.String,
@@ -112,6 +121,7 @@ export const QueryWorkerRequestSchema = Schema.Union([
 	ListTraceLogsRequestSchema,
 	SearchLogsRequestSchema,
 	GetLogRequestSchema,
+	SearchErrorsRequestSchema,
 	ListServicesRequestSchema,
 	ListDiagnosticsRequestSchema,
 	FacetsRequestSchema,
@@ -144,6 +154,14 @@ const LogDetailResponseSchema = Schema.Struct({
 	_tag: Schema.Literal("log-detail"),
 	id: Schema.String,
 	result: LogDetailSchema,
+});
+const ErrorGroupsResponseSchema = Schema.Struct({
+	_tag: Schema.Literal("error-groups"),
+	id: Schema.String,
+	result: Schema.Struct({
+		page: ErrorGroupPageSchema,
+		lastPosition: Schema.optional(Schema.Struct({ timeNs: NanosecondsSchema, id: Schema.String })),
+	}),
 });
 const ServicePageResponseSchema = Schema.Struct({
 	_tag: Schema.Literal("service-page"),
@@ -198,6 +216,7 @@ export const QueryWorkerResponseSchema = Schema.Union([
 	SpanDetailResponseSchema,
 	LogPageResponseSchema,
 	LogDetailResponseSchema,
+	ErrorGroupsResponseSchema,
 	ServicePageResponseSchema,
 	DiagnosticPageResponseSchema,
 	FacetsResponseSchema,
