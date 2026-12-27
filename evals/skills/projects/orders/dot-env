@@ -1,0 +1,4 @@
+PORT={{PORT}}
+OTEL_SERVICE_NAME=orders-api
+OTEL_RESOURCE_ATTRIBUTES=service.namespace=corner-shop,deployment.environment.name=development
+OTEL_EXPORTER_OTLP_ENDPOINT={{BELFRY}}

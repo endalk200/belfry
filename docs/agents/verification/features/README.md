@@ -60,6 +60,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Run the Daemon and open the Workspace](./run-daemon.md) covers starting, adopting, restarting, and stopping the Daemon, and opening the Workspace from the terminal.
 - [Receive telemetry](./receive-telemetry.md) covers OTLP export by SDK, JSON, and protobuf, live arrival in the Workspace, rejected payloads, and diagnostics.
 - [Search and filter telemetry](./search-telemetry.md) covers text, Service, status, severity, attribute, range, and sort controls for traces and logs, and shareable URLs.
+- [Read telemetry from the terminal](./terminal-commands.md) covers the search and detail commands, waiting, empty results, JSON, `belfry doctor`, and installing skills.
 - [Inspect a trace](./inspect-trace.md) covers the waterfall, the span inspector, structural warnings, large traces, and narrow screens.
 - [Follow trace and log correlations](./follow-correlations.md) covers moving between traces, spans, and their logs in both directions.
 

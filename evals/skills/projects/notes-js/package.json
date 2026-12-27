@@ -1,0 +1,9 @@
+{
+	"name": "notes",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "node --env-file=.env src/server.js",
+		"start:production": "node --env-file=.env.production src/server.js"
+	}
+}
