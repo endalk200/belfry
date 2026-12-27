@@ -128,9 +128,10 @@ export const runSearch = <A>(flags: SearchFlags, search: Search<A>) =>
 		) {
 			yield* Effect.sleep(Math.min(pollIntervalMs, Math.max(1, deadlineMs - Date.now())));
 			const latestNs = yield* currentTimeNs;
+			// The end has to reach what arrives now, so a range that is already as long as allowed moves as a whole.
 			const tooLong = latestNs - range.fromNs > maxLookbackNs;
 			outcome = yield* Effect.result(
-				attempt({ fromNs: range.fromNs, toNs: tooLong ? range.fromNs + maxLookbackNs : latestNs }),
+				attempt({ fromNs: tooLong ? latestNs - maxLookbackNs : range.fromNs, toNs: latestNs }),
 			);
 		}
 		const result = yield* Effect.fromResult(outcome);

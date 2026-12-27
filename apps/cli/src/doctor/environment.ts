@@ -36,21 +36,25 @@ export const checkEnvironment = (
 	if (read("OTEL_SDK_DISABLED")?.toLowerCase() === "true") {
 		problem("OTEL_SDK_DISABLED turns OpenTelemetry off.", "Unset OTEL_SDK_DISABLED.");
 	}
+	// A signal's own variable replaces the general one, so each general variable matters only to signals without theirs.
+	const inheriting = (suffix: string) =>
+		signals.filter((signal) => read(`OTEL_EXPORTER_OTLP_${signal}_${suffix}`) === undefined);
+	const named = (inherited: ReadonlyArray<string>) => inherited.map((signal) => signal.toLowerCase()).join(" and ");
+
 	const base = read("OTEL_EXPORTER_OTLP_ENDPOINT");
-	if (base !== undefined && !(reaches(base, endpoint) && new URL(base).pathname === "/")) {
-		problem(
-			reaches(base, endpoint)
-				? `OTEL_EXPORTER_OTLP_ENDPOINT is ${base}, but SDKs add the signal path to it themselves.`
-				: `OTEL_EXPORTER_OTLP_ENDPOINT is ${base}, but Belfry receives at ${endpoint}.`,
-			`Set OTEL_EXPORTER_OTLP_ENDPOINT=${endpoint}`,
-		);
-	}
-	const unset = signals.filter((signal) => read(`OTEL_EXPORTER_OTLP_${signal}_ENDPOINT`) === undefined);
-	if (base === undefined && unset.length > 0 && !reaches(defaultEndpoint, endpoint)) {
-		problem(
-			`No endpoint is set for ${unset.map((signal) => signal.toLowerCase()).join(" and ")}, so SDKs send to ${defaultEndpoint}, but Belfry receives at ${endpoint}.`,
-			`Set OTEL_EXPORTER_OTLP_ENDPOINT=${endpoint}`,
-		);
+	const usingBase = inheriting("ENDPOINT");
+	if (usingBase.length > 0) {
+		const next = `Set OTEL_EXPORTER_OTLP_ENDPOINT=${endpoint}`;
+		if (!reaches(base ?? defaultEndpoint, endpoint)) {
+			problem(
+				base === undefined
+					? `No endpoint is set for ${named(usingBase)}, so SDKs send to ${defaultEndpoint}, but Belfry receives at ${endpoint}.`
+					: `OTEL_EXPORTER_OTLP_ENDPOINT is ${base}, but Belfry receives at ${endpoint}.`,
+				next,
+			);
+		} else if (base !== undefined && new URL(base).pathname !== "/") {
+			problem(`OTEL_EXPORTER_OTLP_ENDPOINT is ${base}, but SDKs add the signal path to it themselves.`, next);
+		}
 	}
 	for (const signal of signals) {
 		const path = `/v1/${signal.toLowerCase()}`;
@@ -72,7 +76,7 @@ export const checkEnvironment = (
 		}
 	}
 	for (const name of [
-		"OTEL_EXPORTER_OTLP_PROTOCOL",
+		...(inheriting("PROTOCOL").length > 0 ? ["OTEL_EXPORTER_OTLP_PROTOCOL"] : []),
 		...signals.map((signal) => `OTEL_EXPORTER_OTLP_${signal}_PROTOCOL`),
 	]) {
 		const protocol = read(name);

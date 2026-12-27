@@ -103,7 +103,7 @@ const failingSpan = (span: TraceSpanDetail, emphasis: Emphasis): ReadonlyArray<s
 			.filter((line) => line.trim() !== "");
 		lines.push(...stackLines.slice(0, maxStackLines).map((line) => `      ${oneLine(line)}`));
 		if (stackLines.length > maxStackLines) {
-			lines.push(`      … ${stackLines.length - maxStackLines} more lines: ${open}`);
+			lines.push(`      … ${count(stackLines.length - maxStackLines, "more line")}: ${open}`);
 		}
 	}
 	lines.push(
@@ -112,7 +112,7 @@ const failingSpan = (span: TraceSpanDetail, emphasis: Emphasis): ReadonlyArray<s
 			.map(([key, value]) => `    ${escapeControls(key)}: ${oneLine(plainValue(value))}`),
 	);
 	if (attributes.length > maxFailingSpanAttributes) {
-		lines.push(`    … ${attributes.length - maxFailingSpanAttributes} more attributes: ${open}`);
+		lines.push(`    … ${count(attributes.length - maxFailingSpanAttributes, "more attribute")}: ${open}`);
 	}
 	return lines;
 };

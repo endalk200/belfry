@@ -451,6 +451,18 @@ describe.concurrent("telemetry commands", () => {
 		assert.include(outcomes[0]?.stderr, "--text can have at most 4,096 characters");
 	});
 
+	it("finds a trace's new logs while waiting, although its range is as long as a query allows", async () => {
+		// Stamped ahead of the clock, so the command always starts before the time of the log it has to find.
+		await sendLogs(port, { name: "slow-logger" }, [
+			{ body: "written during the wait", severity: 9, trace: 40, atMs: Date.now() - startedMs + 6_000 },
+		]);
+		const waiting = belfry("logs", "--trace", traceId(40), "--wait", "20s");
+		const { code, stdout } = await waiting;
+
+		assert.strictEqual(code, 0, stdout);
+		assert.include(stdout, "written during the wait");
+	});
+
 	it("reports mistakes briefly, and as JSON when asked", async () => {
 		const outcomes = await Promise.all([
 			belfry("traces", "--since", "yesterday"),
@@ -480,7 +492,7 @@ describe.concurrent("telemetry commands", () => {
 	});
 
 	it("diagnoses what a Service sent, and what it did not", async () => {
-		const [connected, absent, shell, noEndpoint] = await Promise.all([
+		const [connected, absent, shell, noEndpoint, overridden] = await Promise.all([
 			belfry("doctor", "--service", "shop/checkout"),
 			belfry("doctor", "--service", "absent", "--json"),
 			run(["doctor"], {
@@ -489,6 +501,20 @@ describe.concurrent("telemetry commands", () => {
 				OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
 			}),
 			run(["doctor"], { ...env, OTEL_TRACES_EXPORTER: "otlp" }),
+			run(["doctor"], {
+				...env,
+				OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4317",
+				OTEL_EXPORTER_OTLP_PROTOCOL: "grpc",
+				...Object.fromEntries(
+					["TRACES", "LOGS"].flatMap((signal) => [
+						[
+							`OTEL_EXPORTER_OTLP_${signal}_ENDPOINT`,
+							`http://localhost:${port}/v1/${signal.toLowerCase()}`,
+						],
+						[`OTEL_EXPORTER_OTLP_${signal}_PROTOCOL`, "http/protobuf"],
+					]),
+				),
+			}),
 		]);
 
 		assert.strictEqual(connected.code, 0, connected.stdout);
@@ -504,6 +530,7 @@ describe.concurrent("telemetry commands", () => {
 		assert.include(shell.stdout, "OTEL_EXPORTER_OTLP_ENDPOINT is http://localhost:4317");
 		assert.include(shell.stdout, "OTEL_EXPORTER_OTLP_PROTOCOL is grpc");
 		assert.include(noEndpoint.stdout, "so SDKs send to http://localhost:4318");
+		assert.include(overridden.stdout, "The OTLP variables in this shell fit Belfry");
 	});
 
 	it("reports refused exports, but not notes about telemetry it kept", async () => {
