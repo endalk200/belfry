@@ -1,4 +1,4 @@
-import type { Page } from "@belfry/query-api";
+import type { Page, ServiceSummary } from "@belfry/query-api";
 import type { TraceSummary } from "@belfry/telemetry";
 import { afterEach, assert, beforeEach, describe, it, vi } from "@effect/vitest";
 
@@ -130,6 +130,31 @@ describe("Workspace session", () => {
 		session.refresh();
 		await settle();
 		assert.strictEqual(searches(), before + 3);
+	});
+
+	it("tells a Store without telemetry from a range without any, until telemetry arrives", async () => {
+		const source = makeSource();
+		const listed = { inRange: false, retained: false, broken: true };
+		source.replace("listServices", async (fromNs, toNs) => {
+			const wholeHistory = toNs - fromNs > 3_600_000_000_000n;
+			if (wholeHistory && listed.broken) throw new Error("query timed out");
+			return (wholeHistory ? listed.retained : listed.inRange)
+				? page([{ service: { name: "checkout" } } as ServiceSummary])
+				: page([]);
+		});
+		const { session } = await open("/traces", { source });
+		// A failed check says nothing either way, and is repeated.
+		assert.isFalse(session.snapshot().storeEmpty);
+		listed.broken = false;
+		await vi.advanceTimersByTimeAsync(10_000);
+		assert.isTrue(session.snapshot().storeEmpty);
+
+		listed.retained = true;
+		await vi.advanceTimersByTimeAsync(10_000);
+		assert.isFalse(session.snapshot().storeEmpty);
+		const calls = source.calls("listServices").length;
+		await vi.advanceTimersByTimeAsync(10_000);
+		assert.strictEqual(source.calls("listServices").length, calls + 1);
 	});
 
 	it("refetches Services every ten seconds rather than on every refresh", async () => {

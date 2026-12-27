@@ -8,6 +8,22 @@ test.beforeEach(async ({ page }) => {
 	await installApiFixture(page);
 });
 
+test("shows how to connect a first Service until telemetry arrives", async ({ page }) => {
+	let received = false;
+	const empty = { items: [], bounds, truncated: false };
+	await page.route(/\/api\/(services|traces\/search)/u, (route) => (received ? respond(route) : json(route, empty)));
+	await page.goto("/traces");
+
+	await expect(page.getByRole("heading", { name: "Waiting for your first Service" })).toBeVisible();
+	await expect(page.getByText(`OTEL_EXPORTER_OTLP_ENDPOINT=${new URL(page.url()).origin}`)).toBeVisible();
+	await expect(page.getByText("belfry skills install")).toBeVisible();
+	await expect(page.getByText("belfry doctor")).toBeVisible();
+
+	received = true;
+	await expect(page.getByRole("button", { name: "Open trace GET /checkout" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Waiting for your first Service" })).toBeHidden();
+});
+
 test("filters, searches, correlates, restores URLs, and exposes complete detail", async ({ page }) => {
 	await page.goto("/traces");
 	await expect(page.getByRole("table", { name: "Trace results" })).toBeVisible();
