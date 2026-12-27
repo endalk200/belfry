@@ -95,10 +95,14 @@ const cleanEnvironment = (binaries: string): Record<string, string | undefined> 
 /** How the project says to start it, which a setup may have changed, for example to add a launcher. */
 const startCommand = (directory: string): ReadonlyArray<string> => {
 	if (!existsSync(join(directory, "app.py"))) return ["npm", "start"];
-	const documented = readFileSync(join(directory, "README.md"), "utf8")
-		.split("\n")
-		.findLast((line) => /\bapp\.py\b/u.test(line) && /^\s*(?:set -a|\.venv|[A-Z_]+=|python|uv )/u.test(line));
-	return ["sh", "-c", documented ?? ".venv/bin/python app.py"];
+	const readme = readFileSync(join(directory, "README.md"), "utf8");
+	const block = [...readme.matchAll(/```(?:sh|bash|shell)\n(.*?)```/gsu)]
+		.map((match) => match[1] ?? "")
+		.find((text) => /\bapp\.py\b/u.test(text));
+	const lines = (block ?? ".venv/bin/python app.py").split("\n");
+	// The environment already exists, and creating it again would take longer than the check waits.
+	const start = lines.filter((line) => !/\bpip3? install\b|-m venv\b/u.test(line));
+	return ["bash", "-c", start.join("\n")];
 };
 
 const main = async (): Promise<number> => {
