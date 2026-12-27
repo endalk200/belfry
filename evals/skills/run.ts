@@ -92,9 +92,13 @@ const cleanEnvironment = (binaries: string): Record<string, string | undefined> 
 	PATH: `${binaries}:${process.env.PATH ?? ""}`,
 });
 
+/** How the project says to start it, which a setup may have changed, for example to add a launcher. */
 const startCommand = (directory: string): ReadonlyArray<string> => {
-	if (existsSync(join(directory, "app.py"))) return [".venv/bin/python", "app.py"];
-	return ["npm", "start"];
+	if (!existsSync(join(directory, "app.py"))) return ["npm", "start"];
+	const documented = readFileSync(join(directory, "README.md"), "utf8")
+		.split("\n")
+		.findLast((line) => /\bapp\.py\b/u.test(line) && /^\s*(?:set -a|\.venv|[A-Z_]+=|python|uv )/u.test(line));
+	return ["sh", "-c", documented ?? ".venv/bin/python app.py"];
 };
 
 const main = async (): Promise<number> => {
