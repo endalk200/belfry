@@ -24,6 +24,8 @@ Launch takes about 5 seconds, or up to 30 when several runs launch at once. It c
 - **Fixture:** one trace with fixed IDs, `POST /checkout`, described in the [baseline](features/README.md#baseline-preconditions).
 - **Demo traffic:** 72 minutes of `demo-shop` traces and logs, including large, broken, and unfinished traces.
 
+Use `v launch --no-browser` when you only drive the CLI, the API, or telemetry. It starts no Chrome.
+
 Use `v launch --empty` to skip the seed telemetry, for empty states and ingestion.
 
 Ready when: Launch prints `Healthy.` and exits `0`. It runs Doctor itself. When it fails, it cleans up after itself and prints the reason; launch again under a new name.
@@ -38,7 +40,7 @@ Launch never writes to the checkout's `dist` directories, which a Daemon started
 v doctor
 ```
 
-Healthy when: every line starts with `ok` and the exit code is `0`. It checks that this run's own Daemon owns the port, that writes and reads are ready, that the build matches the current sources, that `/traces` serves the Workspace, that the fixture trace is stored, and that Chrome is reachable. There is no authentication to check: Belfry only accepts loopback requests.
+Healthy when: every line starts with `ok` and the exit code is `0`. It checks that this run's own Daemon owns the port, that writes and reads are ready, that the build matches the current sources, that `/traces` serves the Workspace, that the fixture trace is stored, and that Chrome is reachable, unless the run was launched without one. There is no authentication to check: Belfry only accepts loopback requests.
 
 ## Drive
 
@@ -78,6 +80,7 @@ A target is `--role <role> --name <name>`, `--label <text>`, `--text <text>`, or
 
 - `v belfry <args...>` runs the CLI with the run's isolated `HOME`, state, and port, and returns its exit code. Example: `v belfry daemon status --json`.
 - `v api <METHOD> <path> [json]` calls the Query API or OTLP receiver. It prints the body on stdout and the status on stderr, and exits `1` outside the 2xx range. `{from}` and `{to}` become nanosecond bounds for the last hour. Example: `v api GET '/api/services?fromNs={from}&toNs={to}&limit=100'`.
+- `v bin` prints a directory with a `belfry` command confined to this run. Put it first on the `PATH` of something that calls `belfry` itself, such as a coding agent. Check that launch succeeded first, or its calls reach the installed Belfry.
 - `v endpoint` prints the base URL, for `curl` or an SDK under test.
 - `v fixture` exports the fixture trace through the OpenTelemetry SDK, stamped with the current time.
 - `v seed [--days N] [--live]` sends demo traffic. `--live` keeps sending until interrupted, or until Cleanup when it runs in the background.
@@ -114,6 +117,6 @@ Always clean up, also after a failure. The Daemon and Chrome keep running after 
 
 The harness lives in `docs/agents/verification/scripts/`. `bun run lint` and `bun run format` cover it, but `bun run check-types` does not.
 
-- `verify.ts`: launches, checks, drives, and cleans up a run. Run `docs/agents/verification/scripts/verify.ts <run> <command>`. The commands are `launch`, `doctor`, `endpoint`, `belfry`, `api`, `fixture`, `seed`, `browser`, and `cleanup`.
+- `verify.ts`: launches, checks, drives, and cleans up a run. Run `docs/agents/verification/scripts/verify.ts <run> <command>`. The commands are `launch`, `doctor`, `endpoint`, `bin`, `belfry`, `api`, `fixture`, `seed`, `browser`, and `cleanup`.
 
 It sends telemetry with the repository's own `scripts/seed-telemetry.ts` and `scripts/otel-sdk-fixture.ts`. Changing what those send can break recipes that name their data.

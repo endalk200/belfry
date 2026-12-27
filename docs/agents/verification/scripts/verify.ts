@@ -2,8 +2,8 @@
 /**
  * Runs and drives a disposable Belfry instance. See ../README.md for the runbook.
  *
- *   verify.ts <run> launch [--empty]
- *   verify.ts <run> doctor | endpoint | cleanup
+ *   verify.ts <run> launch [--empty] [--no-browser]
+ *   verify.ts <run> doctor | endpoint | bin | cleanup
  *   verify.ts <run> belfry [args...]
  *   verify.ts <run> api <METHOD> <path> [json]
  *   verify.ts <run> fixture | seed [--days N] [--live]
@@ -30,6 +30,8 @@ type RunRecord = {
 	readonly port: number;
 	readonly endpoint: string;
 	readonly seeded: boolean;
+	/** Absent in records written before a run could go without Chrome. */
+	readonly browser?: boolean;
 	readonly launchedAt: string;
 	readonly cleanedUpAt?: string;
 };
@@ -91,6 +93,22 @@ const belfryCommand = (record: RunRecord, args: ReadonlyArray<string>) => [
 	...args,
 ];
 
+/**
+ * A `belfry` for software under test, such as a coding agent, to find on its PATH. Only the CLI gets the run's HOME, so
+ * the caller keeps its own login while `belfry skills install --global` still cannot reach the developer's skills.
+ */
+const writeCommand = async (record: RunRecord): Promise<void> => {
+	const { PATH: _path, ...confined } = isolatedEnvironment(record);
+	const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+	const assignments = Object.entries(confined).map(([name, value]) => `${name}=${quote(value)}`);
+	const path = join(record.scratch, "bin", "belfry");
+	await writeFile(
+		path,
+		`#!/bin/sh\nunset BELFRY_CONFIG_PATH BELFRY_DAEMON_HOST BELFRY_DATABASE_PATH BELFRY_TELEMETRY BELFRY_OTLP_ENDPOINT\n${assignments.join(" ")} exec ${belfryCommand(record, []).map(quote).join(" ")} "$@"\n`,
+	);
+	await chmod(path, 0o755);
+};
+
 /** Echo a child's output as it arrives, keep it in the transcript, and pass on signals so nothing is orphaned. */
 const stream = async (argv: ReadonlyArray<string>, cwd: string, env: Record<string, string | undefined>) => {
 	const child = Bun.spawn([...argv], { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
@@ -147,7 +165,7 @@ const listSources = async (): Promise<ReadonlyArray<string>> => {
 	const listed = await mustRun([
 		"git",
 		...["ls-files", "--cached", "--others", "--exclude-standard", "--"],
-		...["apps", "packages", "scripts", "package.json", "bun.lock", "turbo.json"],
+		...["apps", "packages", "scripts", "skills", "package.json", "bun.lock", "turbo.json"],
 	]);
 	return [...new Set(listed.split("\n"))].filter((path) => existsSync(join(repoRoot, path))).sort();
 };
@@ -278,7 +296,10 @@ const sendSeed = (record: RunRecord, args: ReadonlyArray<string>) => [
 const defaultSeed = ["--days", "0.05"];
 
 const launch = async (args: ReadonlyArray<string>): Promise<void> => {
-	const { values } = parseArgs({ args: [...args], options: { empty: { type: "boolean", default: false } } });
+	const { values } = parseArgs({
+		args: [...args],
+		options: { empty: { type: "boolean", default: false }, "no-browser": { type: "boolean", default: false } },
+	});
 	if (existsSync(evidence))
 		throw new Failure(`${evidence} already exists. Pick a new run name to keep its evidence.`);
 	const started = Date.now();
@@ -295,6 +316,7 @@ const launch = async (args: ReadonlyArray<string>): Promise<void> => {
 		port,
 		endpoint: `http://127.0.0.1:${port}`,
 		seeded: !values.empty,
+		browser: !values["no-browser"],
 		launchedAt: new Date().toISOString(),
 	};
 	const { scratch } = record;
@@ -308,10 +330,11 @@ const launch = async (args: ReadonlyArray<string>): Promise<void> => {
 			await writeFile(path, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${join(evidence, "opened-urls.log")}'\n`);
 			await chmod(path, 0o755);
 		}
+		await writeCommand(record);
 		await writeRecord({ ...record, sources: await buildSnapshot(scratch) });
 		await mustRun(belfryCommand(record, ["daemon", "start", "--json"]), isolatedEnvironment(record));
 		await Promise.all([
-			startChrome(record),
+			...(values["no-browser"] ? [] : [startChrome(record)]),
 			...(values.empty ? [] : [mustRun(sendSeed(record, defaultSeed)), mustRun(sendFixture(record))]),
 		]);
 		out(`Launched run "${run}" from ${commit} at ${record.endpoint} in ${Date.now() - started} ms.`);
@@ -377,6 +400,7 @@ const doctor = async (): Promise<void> => {
 		[
 			"browser",
 			async () => {
+				if (record.browser === false) return "skipped, launched with --no-browser";
 				if ((await chromeSocket(record)) === undefined) throw new Failure("Chrome is not reachable");
 				return "Chrome is reachable";
 			},
@@ -691,6 +715,7 @@ const commands: Record<string, () => Promise<unknown>> = {
 	doctor,
 	cleanup,
 	endpoint: async () => out(activeRecord().endpoint),
+	bin: async () => out(join(activeRecord().scratch, "bin")),
 	belfry: async () => {
 		const record = activeRecord();
 		const env = isolatedEnvironment(record);

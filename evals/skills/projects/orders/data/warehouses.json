@@ -1,0 +1,6 @@
+[
+	{ "id": "north", "host": "north.warehouse.internal", "link": "fibre" },
+	{ "id": "harbour", "host": "harbour.warehouse.internal", "link": "copper" },
+	{ "id": "island", "host": "island.warehouse.internal", "link": "fibre" },
+	{ "id": "east", "host": "east.warehouse.internal", "link": "copper" }
+]

@@ -1,0 +1,9 @@
+{
+	"name": "orders-api",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "bun run src/server.js",
+		"start:production": "bun --env-file=.env.production run src/server.js"
+	}
+}
