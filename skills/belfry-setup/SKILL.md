@@ -73,9 +73,14 @@ belfry doctor --service <name> --since 5m
 belfry traces --service <name> --since 5m --wait 15s
 ```
 
-Work through every warning and failure that `doctor` reports for this Service. It names the broken step and what to do about it. When a signal is still missing, turn on the SDK's own diagnostic output, often `OTEL_LOG_LEVEL=debug`, and read what its exporter says.
+Work through every warning and failure that `doctor` reports for this Service. It names the broken step and what to do about it.
 
-Keep going until all three signals below are there. A connection that sends only some of them is unfinished work, not a result to hand over.
+When a signal is still missing, find out which half of its path is broken before you change more code. Export that signal to the console for one run (`OTEL_TRACES_EXPORTER=console` or `OTEL_LOGS_EXPORTER=console`, or the SDK's console exporter in code) and repeat the operation:
+
+- **Nothing is printed:** the application does not produce it. Usually the SDK starts after the modules it should instrument, the instrumentation does not support how this project loads modules, or the code uses another copy or version of the OpenTelemetry API than the SDK registered with. Check for that last one in the installed dependencies. When automatic instrumentation does not fit, start a span around the operation in the project's own code.
+- **It is printed:** the export is broken. Check the endpoint, protocol, and flush, with the SDK's diagnostic output on (often `OTEL_LOG_LEVEL=debug`).
+
+Repeat until all three signals below are there. A connection that sends only some of them is unfinished work, not a result to hand over.
 
 Done when `doctor` shows traces, logs, and logs linked to traces for this Service, and `belfry trace <trace-id>` shows the operation you ran. A test message sent by hand does not count, because it proves nothing about the application.
 
