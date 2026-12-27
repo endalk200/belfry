@@ -20,6 +20,8 @@ const requiredFiles = [
 	"dist/licenses/toml-MIT.txt",
 	"dist/licenses/yaml-ISC.txt",
 	"dist/query-worker.js",
+	"dist/skills/belfry-debug/SKILL.md",
+	"dist/skills/belfry-setup/SKILL.md",
 	"dist/writer-worker.js",
 	"dist/web/index.html",
 	"LICENSE",

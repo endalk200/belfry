@@ -52,9 +52,12 @@
 	"devDependencies": {
 		"@belfry/config": "workspace:*",
 		"@belfry/daemon": "workspace:*",
+		"@belfry/query-api": "workspace:*",
 		"@belfry/storage": "workspace:*",
+		"@belfry/telemetry": "workspace:*",
 		"@belfry/typescript-config": "workspace:*",
 		"@belfry/web": "workspace:*",
+		"@belfry/workspace": "workspace:*",
 		"@effect/opentelemetry": "4.2.1",
 		"@effect/platform-bun": "4.2.1",
 		"@effect/sql-sqlite-bun": "4.2.1",

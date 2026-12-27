@@ -76,6 +76,16 @@ if (!databasePath.endsWith("telemetry.db")) {
 	throw new Error(`Expected database path smoke test to identify telemetry.db, got ${databasePath}.`);
 }
 
+const skillsDirectory = join(smokeRoot, "skills");
+run("bun", [binPath, "skills", "install", "--directory", skillsDirectory], smokeRoot, {
+	BELFRY_STATE_DIRECTORY: join(smokeRoot, "skills-state"),
+});
+for (const skill of ["belfry-setup", "belfry-debug"]) {
+	if (!(await Bun.file(join(skillsDirectory, skill, "SKILL.md")).exists())) {
+		throw new Error(`Expected the packaged CLI to install the ${skill} skill.`);
+	}
+}
+
 const port = await availablePort();
 const stateDirectory = join(smokeRoot, "state");
 const isolatedConfigPath = join(smokeRoot, "belfry.toml");
