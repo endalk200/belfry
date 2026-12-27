@@ -20,8 +20,9 @@ the shipped system rather than an aspirational all-signal platform.
 12. [Testing and benchmark evidence](12-testing-roadmap.md)
 
 Architecture decisions live under [ADR](adr/). The
-[Belfry coding-agent skill](../skills/belfry-debug/SKILL.md) lives under
-`skills/`. Accepted benchmark results live under [benchmarks](benchmarks/).
+coding-agent skills, [belfry-setup](../skills/belfry-setup/SKILL.md) and
+[belfry-debug](../skills/belfry-debug/SKILL.md), live under `skills/`, and their
+[test scenarios](../evals/skills/README.md) under `evals/`. Accepted benchmark results live under [benchmarks](benchmarks/).
 The current ship checklist is [Belfry 0.1.0](how-tos/release-0.1.0.md).
 
 ## Shipped boundary
@@ -32,8 +33,9 @@ The current ship checklist is [Belfry 0.1.0](how-tos/release-0.1.0.md).
 - Service discovery, trace waterfall, log detail, full-text search, facets,
   indexed scalar attributes, and trace/log/span correlation.
 - A React/Vite Workspace over renderer-independent state and query modules.
-- Bounded typed Query API, generated OpenAPI, and a repository debugging skill
-  for coding agents.
+- Bounded typed Query API and generated OpenAPI.
+- CLI commands that search and show telemetry, diagnose missing telemetry, and
+  install two skills for coding agents.
 - Bun runtime, Effect `4.2.1`, Vitest, Playwright, and reproducible
   lifecycle/ingest/query/interface benchmarks.
 

@@ -27,6 +27,34 @@ IDs, general body/event/attribute FTS text, scalar attribute filters, and newest
 or oldest ordering. Opening a log returns its complete typed body and
 attributes, not only the table preview.
 
+## Text search
+
+Trace text covers span names, status messages, event names, the type and message
+of recorded exceptions, and indexed attributes. Log text covers the body, severity
+text, event name, and indexed attributes. A search matches its words as one
+phrase. Stack traces are not indexed. Exceptions are searchable in telemetry
+received since Belfry 0.2.0; earlier records are not reindexed.
+
+## Failure groups
+
+A failure is a span with status `ERROR` or a log with severity 17 or higher. An
+exception recorded on a span that did not fail is not a failure.
+
+Failures of one Service with the same message form one group, across spans and
+logs. Messages are compared exactly, so messages that differ only by an ID stay
+apart. The message is the first line, up to 300 characters, of the first of
+these that exists:
+
+- **Span:** the last recorded exception's message, the status message, the
+  exception type, or the span name.
+- **Log:** the `exception.message` attribute, the body, the exception type, or the
+  event name.
+
+Failures stored before Belfry 0.2.0 use the status message, span name, or log
+body. Each group counts its spans, logs, and traces, and names its most recent
+failure that belongs to a trace, or its most recent failure when none does.
+Groups are ordered by when they were last seen.
+
 ## Facets and cursors
 
 The facets endpoint provides bounded autocomplete/count values for Services,

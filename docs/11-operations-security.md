@@ -31,6 +31,23 @@ Lifecycle commands verify the registered PID, process start identity, endpoint,
 and ownership nonce. Interfaces adopt the same healthy Daemon and do not own its
 lifetime. Foreground `serve` is intended for debugging and supervisors.
 
+## Telemetry commands and the Daemon
+
+Commands that read telemetry use any verified running Daemon, whatever its
+version, and never stop or replace it. When none is running they start one and say
+that telemetry sent in the meantime was not received. If a Daemon of another
+version cannot answer, the command fails and names both versions.
+`belfry`, `belfry web`, and `belfry daemon start` still replace a Daemon of another
+version.
+
+`belfry doctor` only reads. It checks configuration, the Daemon and its storage,
+exports that were refused, what each Service sent, this shell's `OTEL_*` variables,
+and installed skills. It exits with `1` when a check fails. A warning does not
+change the exit code.
+
+`belfry skills install` records where it put each skill in the `skills`
+folder of the state directory. `belfry skills update` uses that record.
+
 ## State and configuration
 
 Default state directories are platform-native:
@@ -77,7 +94,7 @@ own as well, so an environment override does not hide an out-of-range value:
 | `ingestion` | `writer_timeout_ms` | whole milliseconds, 100–3,600,000 |
 | `ingestion` | `drain_timeout_ms` | whole milliseconds, 1–3,600,000 |
 | `query` | `max_lookback_days` | positive |
-| `query` | `max_results` | 100–500; the lower bound keeps the documented UI and Debugging Skill page sizes valid |
+| `query` | `max_results` | 100–500; the lower bound keeps the documented UI and CLI page sizes valid |
 | `query` | `timeout_ms` | whole milliseconds, 1–3,600,000 |
 | `interfaces` | `refresh_interval_ms` | whole milliseconds, 750–3,600,000 |
 | `interfaces` | `default_range_minutes` | whole minutes within the configured lookback |

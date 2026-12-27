@@ -19,6 +19,8 @@
   acknowledgement, write latency, and post-start worker-crash readiness.
 - Daemon tests bind real loopback listeners for lifecycle ownership, graceful
   drain, routes, web assets, docs, OpenAPI, and slow or exited query workers.
+- CLI tests run the real CLI against a real Daemon with its own state, and check
+  standard output, standard error, and exit codes.
 - Web workflows use Playwright at desktop and narrow viewports.
 - Release tests pack the public npm artifact, audit its allowlist, install it in
   a clean project, and exercise the installed executable.
@@ -29,6 +31,13 @@
 log SDKs with the OTLP HTTP exporters. The fixture creates a distributed trace
 with parent/child spans and a correlated complete log, then the public Query API
 verifies canonical identities, Services, and correlation.
+
+## Skill scenarios
+
+The [skill scenarios](../evals/skills/README.md) give a realistic task to a fresh
+coding agent in a sample project, with a disposable Belfry, and check what it did.
+They cost tokens and vary between runs, so they are run by hand when a skill or
+the output of a command it uses changes, not in CI.
 
 ## Reference benchmark
 
