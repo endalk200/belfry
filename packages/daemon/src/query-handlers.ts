@@ -237,6 +237,29 @@ export const makeQueryApiLayer = (options: QueryHandlersOptions) => {
 			.handle("getLog", ({ params }) => runQuery(options.reader.getLog(params.logId))),
 	);
 
+	const ErrorsLive = HttpApiBuilder.group(BelfryApi, "errors", (handlers) =>
+		handlers.handle("searchErrors", ({ payload }) =>
+			Effect.gen(function* () {
+				yield* validateQueryBounds(payload, payload.limit, options);
+				const cursorQuery = { endpoint: "errors" as const, ...payload };
+				const cursor =
+					payload.cursor === undefined
+						? undefined
+						: yield* decodeQueryCursor(payload.cursor, cursorQuery, options.cursorSecret);
+				const { lastPosition, page } = yield* runQuery(options.reader.searchErrors(payload, cursor));
+				const nextCursor =
+					page.truncated && lastPosition !== undefined
+						? yield* encodeQueryCursor(
+								{ sort: "newest", ...lastPosition },
+								cursorQuery,
+								options.cursorSecret,
+							)
+						: undefined;
+				return { ...page, nextCursor };
+			}),
+		),
+	);
+
 	const FacetsLive = HttpApiBuilder.group(BelfryApi, "facets", (handlers) =>
 		handlers.handle("listFacets", ({ payload }) =>
 			Effect.gen(function* () {
@@ -312,6 +335,7 @@ export const makeQueryApiLayer = (options: QueryHandlersOptions) => {
 		Layer.provide(ServicesLive.pipe(Layer.provide(QuerySchemaErrorsLive))),
 		Layer.provide(TracesLive.pipe(Layer.provide(QuerySchemaErrorsLive))),
 		Layer.provide(LogsLive.pipe(Layer.provide(QuerySchemaErrorsLive))),
+		Layer.provide(ErrorsLive.pipe(Layer.provide(QuerySchemaErrorsLive))),
 		Layer.provide(FacetsLive.pipe(Layer.provide(QuerySchemaErrorsLive))),
 		Layer.provide(IngestionLive.pipe(Layer.provide(QuerySchemaErrorsLive))),
 	);

@@ -95,6 +95,12 @@ export type DaemonStartResult = {
 	readonly registry: DaemonRegistry;
 };
 
+/** A verified Daemon that may run another Belfry version than this process. */
+export type DaemonAdoption = {
+	readonly started: boolean;
+	readonly registry: CompatibleDaemonRegistry;
+};
+
 export class DaemonLifecycleFailure extends Schema.TaggedError<DaemonLifecycleFailure>()("DaemonLifecycleFailure", {
 	code: Schema.Literals([
 		"already_running",
@@ -116,6 +122,8 @@ export type DaemonManagerService = {
 		effect: Effect.Effect<A, E, R>,
 	) => Effect.Effect<A, E | DaemonLifecycleFailure, R>;
 	readonly start: Effect.Effect<DaemonStartResult, DaemonLifecycleFailure>;
+	/** Uses a running Daemon of any version, and starts one only when none is running. Never replaces a Daemon. */
+	readonly adoptAnyVersion: Effect.Effect<DaemonAdoption, DaemonLifecycleFailure>;
 	readonly stop: Effect.Effect<CompatibleDaemonRegistry, DaemonLifecycleFailure>;
 	readonly restart: Effect.Effect<DaemonStartResult, DaemonLifecycleFailure>;
 	readonly serve: Effect.Effect<never, DaemonLifecycleFailure, import("effect").Scope.Scope>;
@@ -176,44 +184,71 @@ export const makeDaemonManager = (options: DaemonManagerOptions): DaemonManagerS
 		),
 	);
 
-	const start = ensureStateDirectory(config.daemon.stateDirectory).pipe(
-		Effect.flatMap(() =>
-			withFileLock(
-				startupLockPath,
-				config.daemon.startupTimeoutMs,
-				Effect.gen(function* () {
-					const current = yield* status;
-					if (
-						current.state === "running" &&
-						isCurrentDaemonRegistry(current.registry) &&
-						current.registry.serviceVersion === serviceVersion
-					) {
-						yield* writeRegistry(config.daemon.registryPath, current.registry);
-						return { adopted: true, registry: current.registry };
-					}
-					if (current.state === "running") {
-						yield* terminateDaemon(current.registry);
-					}
-					if (
-						current.state === "unhealthy" &&
-						current.registry !== undefined &&
-						processExists(current.registry.pid)
-					) {
-						return yield* Effect.fail(
-							new DaemonLifecycleFailure({
-								code: "identity_mismatch",
-								message: `${current.message} Refusing to adopt or terminate an unverified process. Stop it explicitly or choose another loopback port.`,
-							}),
-						);
-					}
-					yield* cleanupStaleFiles(config);
-					yield* spawnDaemon(options.command ?? defaultDaemonCommand(), config.daemon.stateDirectory);
-					const registry = yield* waitForRunning(status, config.daemon.startupTimeoutMs, serviceVersion);
-					return { adopted: false, registry };
-				}),
+	const startUnless = <A>(
+		adopt: (current: DaemonStatus) => Effect.Effect<A | undefined, DaemonLifecycleFailure>,
+		started: (registry: DaemonRegistry) => A,
+	): Effect.Effect<A, DaemonLifecycleFailure> =>
+		ensureStateDirectory(config.daemon.stateDirectory).pipe(
+			Effect.flatMap(() =>
+				withFileLock(
+					startupLockPath,
+					config.daemon.startupTimeoutMs,
+					Effect.gen(function* () {
+						const current = yield* status;
+						const adopted = yield* adopt(current);
+						if (adopted !== undefined) return adopted;
+						if (
+							current.state === "unhealthy" &&
+							current.registry !== undefined &&
+							processExists(current.registry.pid)
+						) {
+							return yield* Effect.fail(
+								new DaemonLifecycleFailure({
+									code: "identity_mismatch",
+									message: `${current.message} Refusing to adopt or terminate an unverified process. Stop it explicitly or choose another loopback port.`,
+								}),
+							);
+						}
+						yield* cleanupStaleFiles(config);
+						yield* spawnDaemon(options.command ?? defaultDaemonCommand(), config.daemon.stateDirectory);
+						return started(yield* waitForRunning(status, config.daemon.startupTimeoutMs, serviceVersion));
+					}),
+				),
 			),
-		),
+		);
+
+	const start = startUnless<DaemonStartResult>(
+		(current) =>
+			Effect.gen(function* () {
+				if (current.state !== "running") return undefined;
+				if (isCurrentDaemonRegistry(current.registry) && current.registry.serviceVersion === serviceVersion) {
+					yield* writeRegistry(config.daemon.registryPath, current.registry);
+					return { adopted: true, registry: current.registry };
+				}
+				yield* terminateDaemon(current.registry);
+				return undefined;
+			}),
+		(registry) => ({ adopted: false, registry }),
 	);
+
+	const runningDaemon = (current: DaemonStatus): DaemonAdoption | undefined =>
+		current.state === "running" ? { started: false, registry: current.registry } : undefined;
+
+	const adoptAnyVersion: Effect.Effect<DaemonAdoption, DaemonLifecycleFailure> = Effect.gen(function* () {
+		let current = yield* status;
+		// A Daemon under load can miss one health deadline, which looks the same as an unverified process.
+		for (let attempt = 0; attempt < 3 && current.state === "unhealthy"; attempt += 1) {
+			yield* Effect.sleep(100);
+			current = yield* status;
+		}
+		return (
+			runningDaemon(current) ??
+			(yield* startUnless(
+				(latest) => Effect.succeed(runningDaemon(latest)),
+				(registry): DaemonAdoption => ({ started: true, registry }),
+			))
+		);
+	});
 
 	const withStoppedDaemonLock = <A, E, R>(
 		effect: Effect.Effect<A, E, R>,
@@ -334,7 +369,7 @@ export const makeDaemonManager = (options: DaemonManagerOptions): DaemonManagerS
 		return yield* Effect.never;
 	});
 
-	return { status, withStoppedDaemonLock, start, stop, restart, serve };
+	return { status, withStoppedDaemonLock, start, adoptAnyVersion, stop, restart, serve };
 };
 
 const readRegistry = (path: string): Effect.Effect<CompatibleDaemonRegistry | undefined, DaemonLifecycleFailure> =>
@@ -626,7 +661,7 @@ const processExists = (pid: number): boolean => {
 const isCurrentDaemonRegistry = (registry: CompatibleDaemonRegistry): registry is DaemonRegistry =>
 	registry.version === 2;
 
-const daemonServiceVersion = (registry: CompatibleDaemonRegistry): string | undefined =>
+export const daemonServiceVersion = (registry: CompatibleDaemonRegistry): string | undefined =>
 	"serviceVersion" in registry ? registry.serviceVersion : undefined;
 
 const isFileCode = (cause: unknown, code: string): boolean =>

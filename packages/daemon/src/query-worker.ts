@@ -101,6 +101,12 @@ const handleRequest = (request: QueryWorkerRequest): Effect.Effect<QueryWorkerRe
 				id: request.id,
 				result,
 			}));
+		case "search-errors":
+			return complete(request.id, reader.searchErrors(request.query, request.cursor), (result) => ({
+				_tag: "error-groups",
+				id: request.id,
+				result,
+			}));
 		case "list-services":
 			return complete(
 				request.id,

@@ -135,7 +135,26 @@ const migration = Effect.gen(function* () {
 	yield* Effect.forEach(initialSchema, (statement) => sql.unsafe(statement), { discard: true });
 });
 
+// Existing records keep NULL here, and the failure query falls back to their other columns.
+// Backfilling would rewrite a Store of up to a gigabyte while the Daemon is starting.
+const failureProjections = [
+	"ALTER TABLE spans ADD COLUMN failure_message TEXT",
+	"ALTER TABLE spans ADD COLUMN exception_type TEXT",
+	"ALTER TABLE logs ADD COLUMN failure_message TEXT",
+	"ALTER TABLE logs ADD COLUMN exception_type TEXT",
+	"CREATE INDEX spans_failure_idx ON spans(start_time_ns) WHERE status_code = 2",
+	`CREATE INDEX logs_failure_idx ON logs(COALESCE(timestamp_ns, observed_time_ns)) WHERE severity_number >= 17`,
+] as const;
+
+const failureMigration = Effect.gen(function* () {
+	const sql = yield* SqlClient.SqlClient;
+	yield* Effect.forEach(failureProjections, (statement) => sql.unsafe(statement), { discard: true });
+});
+
 export const runMigrations = SqliteMigrator.run({
 	table: "belfry_migrations",
-	loader: SqliteMigrator.fromRecord({ "1_initial_telemetry_store": migration }),
+	loader: SqliteMigrator.fromRecord({
+		"1_initial_telemetry_store": migration,
+		"2_failure_projections": failureMigration,
+	}),
 });

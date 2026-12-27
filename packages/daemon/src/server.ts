@@ -322,6 +322,7 @@ const unavailableReader = (_cause: StorageFailure): TelemetryReaderService => {
 		listTraceLogs: () => unavailable,
 		searchLogs: () => unavailable,
 		getLog: () => unavailable,
+		searchErrors: () => unavailable,
 		listServices: () => unavailable,
 		listDiagnostics: () => unavailable,
 		facets: () => unavailable,

@@ -11,6 +11,8 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchem
 import {
 	BoundedLimitSchema,
 	DiagnosticPageSchema,
+	ErrorGroupPageSchema,
+	ErrorSearchRequestSchema,
 	FacetPageSchema,
 	FacetRequestSchema,
 	HealthSchema,
@@ -116,6 +118,14 @@ class LogsGroup extends HttpApiGroup.make("logs")
 		}),
 	) {}
 
+class ErrorsGroup extends HttpApiGroup.make("errors").add(
+	HttpApiEndpoint.post("searchErrors", "/errors/search", {
+		payload: ErrorSearchRequestSchema,
+		success: ErrorGroupPageSchema,
+		error: QueryErrors,
+	}),
+) {}
+
 class FacetsGroup extends HttpApiGroup.make("facets").add(
 	HttpApiEndpoint.post("listFacets", "/facets", {
 		payload: FacetRequestSchema,
@@ -144,6 +154,7 @@ export class BelfryApi extends HttpApi.make("belfry")
 	.add(ServicesGroup)
 	.add(TracesGroup)
 	.add(LogsGroup)
+	.add(ErrorsGroup)
 	.add(FacetsGroup)
 	.add(IngestionGroup)
 	.middleware(QuerySchemaErrorMiddleware)

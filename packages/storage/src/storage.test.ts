@@ -49,6 +49,57 @@ describe("Telemetry Storage", () => {
 		assert.strictEqual(result.directSpanDepth, 2);
 	});
 
+	it("groups failing spans and logs by Service and message, and finds exceptions by text", () => {
+		const result = runHarness("failure-groups");
+		const trace = (value: number) => value.toString(16).padStart(32, "0");
+
+		assert.deepStrictEqual(result.groups, [
+			{
+				service: "inventory",
+				message: "database offline",
+				counts: [0, 1, 1],
+				seen: ["5000", "5000"],
+				latest: {
+					timeNs: "5000",
+					traceId: trace(3),
+					spanId: "0123456789abcdef",
+					logId: (result.groups as Array<{ latest: { logId: string } }>)[0]?.latest.logId,
+				},
+			},
+			{
+				// Seen last in a log without a trace, so the example is the newest failure that has one.
+				service: "checkout",
+				message: "card declined",
+				exceptionType: "CardError",
+				counts: [2, 1, 2],
+				seen: ["1000", "4000"],
+				latest: { timeNs: "2000", traceId: trace(2), spanId: "0123456789abcdef" },
+			},
+			{
+				service: "inventory",
+				message: "reserve",
+				counts: [1, 0, 1],
+				seen: ["3000", "3000"],
+				latest: { timeNs: "3000", traceId: trace(3), spanId: "0123456789abcdef" },
+			},
+		]);
+		assert.deepStrictEqual(result.pages, [
+			{ messages: ["database offline", "card declined"], truncated: true },
+			{ messages: ["reserve"], truncated: false },
+		]);
+		assert.deepStrictEqual(result.filtered, ["database offline", "reserve"]);
+		assert.deepStrictEqual(result.byExceptionMessage, [trace(1)]);
+		assert.deepStrictEqual(result.byExceptionType, [trace(4)]);
+		assert.deepStrictEqual(result.byStackTrace, []);
+	});
+
+	it("groups failures that an earlier Belfry version stored", () => {
+		const result = runHarness("upgrade-failures");
+
+		assert.strictEqual(result.schemaVersion, 2);
+		assert.deepStrictEqual(result.messages, ["old log failure", "old operation", "old failure"]);
+	});
+
 	it("fails a write immediately while another connection holds the write lock", () => {
 		const result = runHarness("busy-write");
 
