@@ -56,7 +56,9 @@ OTEL_LOGS_EXPORTER=otlp
 OTEL_METRICS_EXPORTER=none
 ```
 
-Check which of these the project's SDK really reads, and configure the rest in code. Put the values in the local settings you found in step 1. Production settings stay exactly as they are, and the application still runs when Belfry is not there.
+OpenTelemetry packages move and merge between releases. Install them from one release line, and follow the documentation and types of the versions you installed over what you remember.
+
+Check which of these variables the project's SDK really reads, and configure the rest in code. Put the values in the local settings you found in step 1. Production settings stay exactly as they are, and the application still runs when Belfry is not there.
 
 When several checkouts of the project run at once, give each its own `service.namespace`, such as `shop-fix-cart`, so their telemetry can be told apart.
 
@@ -71,7 +73,9 @@ belfry doctor --service <name> --since 5m
 belfry traces --service <name> --since 5m --wait 15s
 ```
 
-Work through every warning and failure that `doctor` reports for this Service. It names the broken step and what to do about it.
+Work through every warning and failure that `doctor` reports for this Service. It names the broken step and what to do about it. When a signal is still missing, turn on the SDK's own diagnostic output, often `OTEL_LOG_LEVEL=debug`, and read what its exporter says.
+
+Keep going until all three signals below are there. A connection that sends only some of them is unfinished work, not a result to hand over.
 
 Done when `doctor` shows traces, logs, and logs linked to traces for this Service, and `belfry trace <trace-id>` shows the operation you ran. A test message sent by hand does not count, because it proves nothing about the application.
 
