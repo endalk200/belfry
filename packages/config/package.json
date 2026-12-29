@@ -21,11 +21,11 @@
 		"test": "vitest run src --passWithNoTests"
 	},
 	"dependencies": {
-		"effect": "4.2.1",
+		"effect": "4.2.2",
 		"toml": "^5.0.1"
 	},
 	"devDependencies": {
-		"@effect/vitest": "4.2.1",
+		"@effect/vitest": "4.2.2",
 		"@belfry/typescript-config": "workspace:*",
 		"@types/node": "^26.6.12",
 		"typescript": "7.1.2",
